@@ -83,14 +83,14 @@ the bottom is the same on every page. The pictures show made-up stations and son
 
 | | |
 |---|---|
-| <img src="docs/gondolink/01_start.png" alt="Start" width="360"> | <img src="docs/gondolink/09_sound.png" alt="Sound and sleep timer" width="360"> |
+| <img src="docs/gondolink/01_start.png" alt="Start" width="320"> | <img src="docs/gondolink/09_sound.png" alt="Sound and sleep timer" width="320"> |
 | All sources of the radio, plus NAS and this device. | Sound profiles and sleep timer, next to the volume. |
 
 ### Internet radio
 
 | | |
 |---|---|
-| <img src="docs/gondolink/02_internet_radio.png" alt="Internet radio" width="360"> | <img src="docs/gondolink/03_preset.png" alt="Save to a preset" width="360"> |
+| <img src="docs/gondolink/02_internet_radio.png" alt="Internet radio" width="320"> | <img src="docs/gondolink/03_preset.png" alt="Save to a preset" width="320"> |
 | The radio's presets, your own stations and the manufacturer's directory. | ☆ saves a station to a preset of the radio. |
 
 The search finds MP3 stations at [Radio Browser](https://www.radio-browser.info) and fetches their logos. On the
@@ -100,19 +100,19 @@ radio, your stations are in the folder **Gondolink** at the top of the internet 
 
 | | |
 |---|---|
-| <img src="docs/gondolink/04_dab.png" alt="DAB" width="360"> | <img src="docs/gondolink/05_fm.png" alt="FM" width="360"> |
+| <img src="docs/gondolink/04_dab.png" alt="DAB" width="320"> | <img src="docs/gondolink/05_fm.png" alt="FM" width="320"> |
 | Presets and all stations. They have to be read from the radio once. | Tune in steps or scan. |
 
 ### Your own music
 
 | | |
 |---|---|
-| <img src="docs/gondolink/06_nas.png" alt="Music from NAS" width="360"> | <img src="docs/gondolink/07_this_device.png" alt="Music from this device" width="360"> |
+| <img src="docs/gondolink/06_nas.png" alt="Music from NAS" width="320"> | <img src="docs/gondolink/07_this_device.png" alt="Music from this device" width="320"> |
 | Turn on the media server in your NAS or router. ＋ collects songs in your own list. | Choose files and keep the page open while the music is playing. |
 
 ### Podcasts
 
-<img src="docs/gondolink/08_podcasts.png" alt="Podcasts" width="360">
+<img src="docs/gondolink/08_podcasts.png" alt="Podcasts" width="320">
 
 The search uses [fyyd.de](https://fyyd.de). The podcasts built into the radio keep working too.
 
