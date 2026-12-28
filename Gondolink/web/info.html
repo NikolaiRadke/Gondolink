@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gondolink</title>@@ICON@@@@STIL@@
+<style>
+*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;background:var(--g);color:var(--t);font:16px/1.4 system-ui,sans-serif}
+main{max-width:640px;margin:0 auto;padding:16px 16px 200px}h1{font-size:1.4rem;margin:.2em 0 0}#ve{margin:0 0 1em;color:var(--l)}
+button,input{font:inherit;color:inherit;border:1px solid var(--r);border-radius:8px;background:var(--k);min-height:42px;padding:0 12px}button{cursor:pointer}
+#v{background:var(--k);border:1px solid var(--r);border-radius:10px;margin-top:1.4em}#v a{border-radius:9px;display:block;padding:12px;color:var(--a);overflow-wrap:anywhere}#v a+a{border-top:1px solid var(--r)}#v small{display:block;color:var(--l)}#v a,#v small{text-decoration:none}#v span{text-decoration:underline}
+dl{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;margin:0;background:var(--k);border:1px solid var(--r);border-radius:10px;padding:12px}dt{color:var(--l)}dt:has(+dt){grid-column:1/-1;color:var(--t);font-weight:600}dd+dt:has(+dt){margin-top:8px}dd{margin:0;text-align:right;overflow-wrap:anywhere}
+details{margin:1em 0}summary{cursor:pointer;color:var(--a)}pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;color:var(--l)}#sp{margin-left:8px}
+h2{font-size:1.1rem;margin:1.4em 0 .5em}select{font:inherit;color:inherit;border:1px solid var(--r);border-radius:8px;background:var(--k);min-height:42px;padding:0 12px}
+</style></head><body><main>@@KOPF@@
+<h1>Über Gondolink</h1>
+<p id="ve">V@@VERSION@@</p>
+<p>Gondolink bringt Internetsender, Musik vom NAS und Musik von deinem Handy oder Rechner auf Radios mit dem Frontier-Chip Venice X, mit Titel und Bild. Dafür genügt ein ESP32 im Heimnetz.</p>
+<div id="v"><a class="kn" href="https://www.monstermaker.de" target="_blank" rel="noopener"><small>Webseite</small><span>www.monstermaker.de</span></a>
+<a class="kn" href="https://github.com/NikolaiRadke/Gondolink" target="_blank" rel="noopener"><small>Projekt auf GitHub</small><span>github.com/NikolaiRadke/Gondolink</span></a></div>
+<p><label for="sp">Sprache</label> <select id="sp"></select></p>
+<h2>Infos</h2><dl id="i"></dl><details id="tz"><summary>Technischer Zustand</summary><pre id="z"></pre></details>
+</main>@@FUSS_HTML@@<script src="/gemeinsam.js?@@STAND@@"></script><script>
+uebersetzen(@@WORTE@@);
+const teil=(art,text)=>{const e=document.createElement(art);e.textContent=text;return e};
+const dauer=s=>s<3600?Math.floor(s/60)+' min':s<86400?Math.floor(s/3600)+' h '+Math.floor(s%3600/60)+' min':_('{} Tage {} h',Math.floor(s/86400),Math.floor(s%86400/3600));
+async function infos(){
+  const[[name,version,ip,empfang,eip,dbm,zeit,sender]]=await quellenLesen();
+  $('i').replaceChildren(...[['Radio',ip&&' '],[_('Name'),name],[_('Adresse'),ip],[_('WLAN-Empfang'),empfang&&empfang+' %'],[_('Software'),version],['ESP32',' '],[_('Adresse'),eip],
+    [_('WLAN-Empfang'),_(dbm>-60?'sehr gut':dbm>-70?'gut':dbm>-80?'mäßig':'schwach')+' ('+dbm+' dBm)'],[_('Läuft seit'),dauer(+zeit)],[_('Sender in der Liste'),sender]]
+    .filter(z=>z[1]).flatMap(([a,b])=>b===' '?teil('dt',a):[teil('dt',a),teil('dd',b)]))}
+$('tz').ontoggle=async()=>{if($('tz').open)try{$('z').textContent=(await(await fetch('/zustand')).text()).trim().split('\n').map(__).join('\n')}catch(e){}};
+sprachwahl(async s=>{try{await befehl('sprache '+s)}catch(e){}});
+setInterval(()=>document.hidden||infos().catch(()=>{}),60000);infos().catch(()=>{});
+</script></body></html>

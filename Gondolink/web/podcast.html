@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gondolink</title>@@ICON@@@@STIL@@
+<style>#von{color:var(--l);font-size:.85rem}#l:not(.e) li button:not(.p){display:none}#kopf{display:flex;gap:12px;align-items:center;margin:10px 0}#kopf .b{width:96px;height:96px}#kopf button{margin-top:8px}</style></head><body class="guss"><main>@@KOPF@@
+<section id="alle"><h1>Podcasts</h1>
+<div class="k"><h2>Meine Podcasts</h2><button id="ed" aria-pressed="false">Bearbeiten</button></div><ul id="l"></ul>
+<div class="k" id="ak"><h2>Alle Podcasts</h2></div><form id="s"><input id="q" type="search" placeholder="Podcasts suchen" aria-label="Podcasts suchen" title="Name oder Thema, leer = Vorschläge"><button class="w">Suchen</button></form>
+<p id="ah" class="hin" hidden></p><button id="ao" class="w" hidden>Ordner öffnen</button><ul id="al" hidden></ul><button id="am" class="mehr" hidden>Mehr anzeigen</button><ul id="e" hidden></ul><p id="von"><span>Die Suche nutzt</span> <a href="https://fyyd.de" target="_blank" rel="noopener">fyyd.de</a></p></section>
+<section id="einer" hidden><button id="zu">← Alle Podcasts</button><div id="kopf"></div><ul id="f" hidden></ul><button id="mehr" class="mehr" hidden>Ältere Folgen</button></section>
+<div id="m" class="hin" role="status"></div>
+</main>@@FUSS_HTML@@<script src="/gemeinsam.js?@@STAND@@"></script><script>
+uebersetzen(@@WORTE@@);
+let meine=[],treffer=[],offen=null,seite=0,lauf=0,gewaehlt=null;
+const melde=t=>$('m').textContent=t,sauber=t=>String(t||'').replace(/<[^>]*>|[\x00-\x1f]+/g,' ').trim();
+const kurz=(t,n)=>[...sauber(t)].slice(0,n).join('');
+const netz=u=>/^https?:/.test(u||'')?u:'';
+const podcast=p=>({id:String(p.id),name:kurz(p.title,100)||'?',bild:netz(p.imgURL).length<500?netz(p.imgURL):'',wer:kurz(p.author,80)});
+// Suche und Folgen kommen ohne Umweg von fyyd.de, der ESP32 hat damit nichts zu tun
+async function fyyd(was,p){
+  let r;try{r=await(await fetch('https://api.fyyd.de/0.2/'+was+'?'+new URLSearchParams(p),{signal:AbortSignal.timeout(12000),referrerPolicy:'no-referrer'})).json()}catch(e){}
+  if(!r?.data)throw Error(_('Das Podcast-Verzeichnis ist gerade nicht erreichbar.'));return r}
+function bild(p){const b=document.createElement('img');b.className='b';b.alt='';b.loading='lazy';b.referrerPolicy='no-referrer';b.onerror=()=>{b.onerror=null;b.src='/symbol.svg'};b.src=p.bild||'/symbol.svg';return b}
+const inListe=p=>meine.some(x=>x.id===p.id);
+const dazu=p=>taste(_(inListe(p)?'Schon dabei':'Hinzufügen'),_('Hinzufügen: {}',p.name),()=>speichern([...meine,p]),inListe(p));
+const zeile=(p,...k)=>eintrag(p.name,_('Folgen: {}',p.name),()=>location.hash=p.id,{bild:bild(p),klein:p.wer,pfeil:true},...k);
+const alle=menue(()=>quellen.find(q=>/PODCAST/i.test(q.id)||/podcast/i.test(q.name)),()=>null);
+function zeigen(){
+  $('l').replaceChildren(...meine.map((p,i)=>zeile({...p,wer:''},
+    taste('↑',_('Nach oben: {}',p.name),()=>{const n=[...meine];n.splice(i-1,0,n.splice(i,1)[0]);speichern(n)},!i),
+    taste('✕',_('Löschen: {}',p.name),()=>{if(confirm(_('{} löschen?',p.name)))speichern(meine.filter(x=>x!==p))}))));
+  if(!meine.length){const l=bau('li',_('Noch keine Podcasts. Such dir unten welche aus.'));l.style.padding='12px';$('l').append(l)}
+  $('ed').hidden=!meine.length;$('e').replaceChildren(zurueckReihe(_('Alle Podcasts'),()=>{treffer=[];zeigen()}),...treffer.map(p=>zeile(p,dazu(p))));alle.suche(!!treffer.length);
+  if(offen){const n=bau('div','','n');n.append(bau('b',offen.name),bau('small',offen.wer),dazu(offen));$('kopf').replaceChildren(bild(offen),n)}}
+async function speichern(neu){
+  if(neu.length>100)return melde(_('Mehr als 100 Podcasts gehen nicht.'));
+  try{await absenden('/podcasts',neu.map(p=>[p.id,p.name,p.bild].join('\t')+'\n').join(''));meine=neu;melde('')}catch(e){melde(_('Nicht gespeichert: {}',_('Der ESP32 antwortet nicht.')))}
+  zeigen()}
+bearbeiten();
+$('s').onsubmit=async ev=>{ev.preventDefault();const q=$('q').value.trim(),mein=++lauf;melde(_('Suche …'));
+  try{const r=await(q?fyyd('search/podcast',{[/^https?:/.test(q)?'url':'term']:q,count:30}):fyyd('feature/podcast/hot',{count:30,language:sprache}));if(mein!==lauf)return;
+    treffer=[].concat(r.data).map(podcast);melde(treffer.length?'':_('Nichts gefunden.'));zeigen()}catch(e){if(mein===lauf)melde(e.message)}};
+// Ein Podcast mit seinen Folgen. Er steht hinter dem # in der Adresse, damit die Zurück-Taste zur Übersicht führt
+async function oeffnen(){
+  const id=location.hash.replace(/^#(m.*)?/,''),mein=++lauf;offen=null;seite=0;melde('');$('alle').hidden=!!id;$('einer').hidden=!id;$('f').hidden=$('mehr').hidden=true;$('f').replaceChildren();$('kopf').replaceChildren();
+  if(!id)return zeigen();scrollTo(0,0);offen=meine.find(p=>p.id===id)||treffer.find(p=>p.id===id)||null;zeigen();await folgen(id,mein)}
+async function folgen(id,mein){
+  $('mehr').hidden=true;melde(_('Lade …'));
+  try{const r=await fyyd('podcast/episodes',{podcast_id:id,count:30,page:seite});if(mein!==lauf)return;
+    if(!seite){offen=podcast(r.data);zeigen()}
+    for(const e of r.data.episodes||[])if(netz(e.enclosure)){
+      const d=Math.round(e.duration/60),t=new Date(e.pubdate);
+      const l=eintrag(sauber(e.title),_('Am Radio spielen'),()=>spielen(e),{klein:[isNaN(t)?'':t.toLocaleDateString(sprache,{dateStyle:'medium'}),d>0?_('{} min',d):''].filter(Boolean).join(' · ')});l.firstChild.dataset.f=e.id;$('f').append(l)}
+    $('f').hidden=!$('f').children.length;melde($('f').children.length?'':_('Hier ist nichts.'));$('mehr').hidden=!(r.meta?.paging?.next_page>seite);folgeMarkieren()}
+  catch(e){if(mein===lauf){melde(e.message);$('mehr').hidden=!seite}}}
+$('mehr').onclick=()=>{seite++;folgen(offen.id,lauf)};
+$('zu').onclick=()=>location.hash='';
+onhashchange=oeffnen;
+function folgeMarkieren(){document.querySelectorAll('[data-f]').forEach(b=>b.classList.toggle('an',b.dataset.f===gewaehlt?.id&&lage.pod&&lage.spielt))}
+const auswahl=async()=>{const f=(await(await fetch('/folge')).text()).split('\t');gewaehlt=f[5]?{name:f[2],pod:f[3],id:f[5]}:null};
+// Erlaubt es der Anbieter, holt der Browser das Bild selbst, sonst der ESP32
+const holen=async u=>(await fetch(u,{referrerPolicy:'no-referrer'}).then(r=>r.ok?r:absenden('/holen',u),()=>absenden('/holen',u))).blob();
+async function spielen(e){
+  const p=offen,name=kurz(e.title,120)||p.name;
+  const mp3=!/mp4|m4a|aac/i.test(e.content_type||'')&&!/\.(m4a|mp4|aac)(\?|$)/i.test(e.enclosure);
+  await starten(name,async()=>{const[id,hatBild]=(await(await absenden('/folge',[e.enclosure.replace(/\s/g,'%20'),mp3?'MP3':'AAC',name,p.name,p.id,e.id].join('\t')+'\n')).text()).split('\t');
+    if(hatBild!=='1')try{await bildAblegen(id,einpassen(await bildLaden(await holen(p.bild))))}catch(x){await bildAblegen(id,einpassen(await bildLaden(await(await fetch('/gondolink.png')).blob()))).catch(()=>{})}
+    await befehl('folge');await auswahl()},z=>z.pod&&z.stand==='2',30000)}
+beiLage=()=>{folgeMarkieren();alle.lage()};
+(async()=>{try{meine=(await(await fetch('/podcasts')).text()).split('\n').filter(Boolean).map(z=>{const[id,name,bild]=z.split('\t');return{id,name,bild}});await auswahl()}catch(e){melde(_('Der ESP32 antwortet nicht.'))}
+  oeffnen()})();
+</script></body></html>

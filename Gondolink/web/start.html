@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gondolink</title>@@ICON@@@@STIL@@
+<style>
+*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;background:var(--g);color:var(--t);font:16px/1.4 system-ui,sans-serif}
+main{max-width:640px;margin:0 auto;padding:16px 16px 200px}h1{font-size:1.4rem;margin:.2em 0 .6em;overflow-wrap:anywhere}h2{font-size:1.1rem;margin:1.4em 0 .5em}a{color:var(--a)}
+button,input,select{font:inherit;color:inherit;border:1px solid var(--r);border-radius:8px;background:var(--k);min-height:42px;padding:0 12px}button{cursor:pointer}
+#j{display:flex;align-items:center;gap:14px;background:var(--k);border:1px solid var(--r);border-radius:10px;padding:12px;min-height:122px}
+#c{width:96px;height:96px;border-radius:8px;flex:none;object-fit:contain}#j2{min-width:0;overflow-wrap:anywhere}#j2 b{display:block;font-size:1.1rem}#j2 span{display:block}#j2 small{color:var(--l)}
+#q{display:grid;grid-template-columns:repeat(auto-fill,minmax(98px,1fr));gap:10px}
+#q>*{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:92px;padding:8px 4px;border-radius:10px;font-size:.9rem;line-height:1.2;overflow-wrap:anywhere}#q a{color:var(--t);text-align:center;text-decoration:none;border:1px solid var(--r);background:var(--k)}
+#q svg{width:30px;height:30px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+#q [aria-current]{background:var(--a);border-color:var(--a);color:var(--g)}
+</style></head><body><main>@@KOPF@@
+<h1 id="n">Radio</h1>
+<div id="j"><img id="c" alt="" hidden><div id="j2">Frage das Radio …</div></div>
+<section><h2>Quelle</h2><div id="q"></div></section>
+</main>@@FUSS_HTML@@<script src="/gemeinsam.js?@@STAND@@"></script><script>
+uebersetzen(@@WORTE@@);
+// Zeichen nach der Kennung, die das Radio für die Quelle nennt
+const GLOBUS='M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M3 12h18M12 3c5 5 5 13 0 18c-5-5-5-13 0-18',ZEICHEN=[[/PODCAST/,'M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3M6 11a6 6 0 0 0 12 0M12 17v4M9 21h6'],
+  [/^(DAB|FM|AM)/,'M12 12v9M8 16a6 6 0 1 1 8 0M5 19a10 10 0 1 1 14 0M12 11.9v.1'],
+  [/^CD/,'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M12 9.5a2.5 2.5 0 1 0 0 5a2.5 2.5 0 1 0 0-5M12 6a6 6 0 0 1 6 6'],
+  [/^(BLUE|BT)/,'M6 7l12 10l-6 4V3l6 4L6 17'],
+  [/^(AUX|LINE|ANALOG|PHONO)/,'M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4'],
+  [/^(OPT|DIG|SPDIF|HDMI|COAX|TV|ARC)/,'M3 5h18v12H3zM8 21h8M12 17v4'],
+  [/^(USB|MP$)/,'M12 21V4M9 7l3-4l3 4M12 17l-5-3v-3M12 14l5-3V8M6 8h2v3H6zM16 5.500h2v2.500h-2zM12 19a2 2 0 1 0 0 .1'],
+  [/^SPOT/,'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M7.500 9.500q5-1.500 9.500 .8M8 12.700q4-1.200 7.700 .7M8.500 15.700q3-.9 6 .5'],
+  [/./,'M9 18V6l10-2v12M6.500 15.500a2.500 2.500 0 1 0 0 5a2.500 2.500 0 1 0 0-5M16.500 13.500a2.500 2.500 0 1 0 0 5a2.500 2.500 0 1 0 0-5']];
+// Was über den ESP32 läuft, ist für das Radio Internetradio. Jede Kachel öffnet nur eine Seite, gestartet wird erst dort
+const istPodcast=q=>/PODCAST/i.test(q.id),EIGENE=[['/musik','NAS','M4 4h16v7H4zM4 13h16v7H4zM7.500 7.500v.1M7.500 16.500v.1M11 7.500h6M11 16.500h6'],['/geraet',_('Dieses Gerät'),'M7 3h10v18H7zM11 18h2']];
+let gemalt=0;
+const teil=(art,text)=>{const e=document.createElement(art);e.textContent=text;return e};
+function markieren(){for(const b of $('q').children){const an=lage.an1&&(lage.lied||lage.pod?b.pathname===lage.woher:b.dataset.k===lage.k);an?b.setAttribute('aria-current','true'):b.removeAttribute('aria-current')}}
+const zeichen=(e,pfad,name)=>{e.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+pfad+'"/></svg>';e.append(teil('span',name));return e};
+function kacheln(){
+  const verweis=(s,name,pfad)=>{const a=document.createElement('a');a.className='kn';a.href=s;return zeichen(a,pfad,name)};
+  const pod=k=>{const a=verweis('/podcast','Podcasts',ZEICHEN[0][1]);a.dataset.k=k;return a};
+  $('q').replaceChildren(...quellen.filter(q=>q.waehlbar).map(q=>{if(istPodcast(q))return pod(q.k);
+    const a=verweis(istIR(q)?'/senderliste':'/quelle?'+q.k,q.name,istIR(q)?GLOBUS:ZEICHEN.find(z=>z[0].test(q.id.toUpperCase()))[1]);a.dataset.k=q.k;return a}),
+    ...quellen.some(istPodcast)?[]:[pod('')],...EIGENE.map(e=>verweis(...e)));markieren()}
+beiLage=z=>{
+  if(gemalt!==quellen.length){gemalt=quellen.length;$('n').textContent=geraetName||'Radio';kacheln()}markieren();
+  const b=z.an1&&!z.meldung?bildAdresse(z.bild):'';if(b!==($('c').getAttribute('src')||''))b?$('c').src=b:$('c').removeAttribute('src');$('c').hidden=!b;
+  if(z.meldung)$('j2').textContent=__(z.meldung);else if(!z.an1)$('j2').textContent=_('Das Radio ist aus.');
+  else $('j2').replaceChildren(teil('small',quellenName(z)),teil('b',z.name||(z.q?'':_('Das Radio ist an.'))),teil('span',z.titel))};
+$('c').onerror=()=>$('c').hidden=true;
+kacheln();
+</script></body></html>

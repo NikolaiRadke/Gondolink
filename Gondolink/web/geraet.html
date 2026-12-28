@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gondolink</title>@@ICON@@@@STIL@@
+<style>
+*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;background:var(--g);color:var(--t);font:16px/1.4 system-ui,sans-serif}
+main{max-width:640px;margin:0 auto;padding:16px 16px 200px}h1{font-size:1.4rem;margin:.2em 0}a{color:var(--a)}
+ul{list-style:none;margin:0;padding:0;background:var(--k);border:1px solid var(--r);border-radius:10px;overflow:hidden}li{border-top:1px solid var(--r)}li:first-child{border-top:0}
+button,input{font:inherit;color:inherit;border:1px solid var(--r);border-radius:8px;background:var(--k);min-height:42px;padding:0 12px}
+button{cursor:pointer}button:disabled{opacity:.45;cursor:default}.w{background:var(--a);border-color:var(--a);color:var(--g)}
+li{display:flex}li button{flex:1;min-width:0;border:0;border-radius:0;text-align:left;padding:9px 12px;overflow-wrap:anywhere}li .x{flex:none;width:48px;padding:0;text-align:center;color:var(--l)}
+li button:focus-visible{outline:2px solid var(--a);outline-offset:-2px}small{display:block;color:var(--l)}.an{color:var(--a);font-weight:600}
+.z{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}#m{min-height:1.4em;color:var(--l);margin:.6em 0}
+#ra{position:fixed;inset:0;width:100%;height:100%;border:0;background:var(--g)}.zu{overflow:hidden}.zu>:not(#ra){visibility:hidden}
+</style></head><body><main>@@KOPF@@
+<h1>Musik von diesem Gerät</h1><p>Wähle MP3-Dateien aus, dann spielt sie das Radio. Lass diese Seite offen, solange die Musik läuft.</p>
+<div class="z"><button id="wd" class="w">Dateien auswählen</button><button id="wo" hidden>Ordner auswählen</button></div>
+<input id="d" type="file" multiple accept=".mp3,audio/mpeg" hidden><input id="o" type="file" webkitdirectory hidden>
+<div id="m" role="status"></div>
+<div class="z" id="b" hidden><button id="alle" class="w">▶ Alles abspielen</button><button id="zuf">Zufällige Reihenfolge</button><button id="leer">Liste leeren</button></div>
+<ul id="l" hidden></ul>
+</main>@@FUSS_HTML@@
+<script src="/gemeinsam.js?@@STAND@@"></script><script>
+uebersetzen(@@WORTE@@);
+const melde=t=>$('m').textContent=t,HOECHSTENS=500;
+const post=async(wohin,body)=>{const r=await fetch(wohin,{method:'POST',headers:{'X-Senderliste':'1'},body});if(!r.ok)throw Error(await r.text());return r};
+let lieder=[],meine=null,sendet=false,abbruch=null,liest=0,spielt='';
+const text=s=>(s.wer?s.wer+' - ':'')+s.name;
+
+// Titel, Interpret und Cover stehen am Anfang der Datei (ID3v2)
+async function lesen(datei){
+  const s={datei,name:datei.name.replace(/\.mp3$/i,''),wer:'',album:'',bild:null};
+  const k=new Uint8Array(await datei.slice(0,10).arrayBuffer()),laenge=(b,i)=>b[i]<<21|b[i+1]<<14|b[i+2]<<7|b[i+3];
+  if(String.fromCharCode(...k.slice(0,3))!=='ID3')return s;
+  const v=k[3];let b=new Uint8Array(await datei.slice(10,10+Math.min(laenge(k,6),8e6)).arrayBuffer());
+  const ohne=b=>{const r=new Uint8Array(b.length);let n=0;for(let i=0;i<b.length;i++){r[n++]=b[i];if(b[i]===255&&b[i+1]===0)i++}return r.subarray(0,n)};  // eingefügte Nullen entfernen
+  if(k[5]&128&&v<4)b=ohne(b);
+  const zahl=i=>(b[i]*256+b[i+1])*65536+b[i+2]*256+b[i+3];
+  const lies=(art,t)=>new TextDecoder(['windows-1252',t[0]===254?'utf-16be':'utf-16','utf-16be','utf-8'][art]||'utf-8').decode(t).replace(/^\ufeff/,'');
+  let i=k[5]&64&&v>2?v>3?laenge(b,0):zahl(0)+4:0;
+  for(const kopf=v>2?10:6;i+kopf<b.length&&b[i];){
+    const id=String.fromCharCode(...b.slice(i,i+(v>2?4:3))),n=v>3?laenge(b,i+4):v>2?zahl(i+4):b[i+3]<<16|b[i+4]<<8|b[i+5];
+    if(!(n>0))break;
+    let f=b.subarray(i+kopf,i+kopf+n);if(v>3){if(b[i+9]&1)f=f.subarray(4);if(b[i+9]&2)f=ohne(f)}i+=kopf+n;
+    const feld={TIT2:'name',TT2:'name',TPE1:'wer',TP1:'wer',TALB:'album',TAL:'album'}[id];
+    if(feld){const t=lies(f[0],f.subarray(1)).split('\0').filter(Boolean).join(', ').trim();if(t)s[feld]=t}
+    else if((id==='APIC'||id==='PIC')&&!s.bild){
+      let j=id==='PIC'?4:f.indexOf(0,1)+1;j++;  // Bildformat, dann die Art des Bilds
+      if(f[0]===1||f[0]===2){while(j<f.length&&(f[j]||f[j+1]))j+=2;j+=2}else j=f.indexOf(0,j)+1;
+      s.bild=new Blob([f.subarray(j)])}}
+  return s}
+const cover=new Map;  // gleiche Bilder nur einmal umrechnen
+async function kleinesBild(s){
+  if(!s.bild)return new Blob;
+  const t=new Uint8Array(await s.bild.arrayBuffer());let h=t.length;for(let i=0;i<t.length;i+=Math.ceil(t.length/5000))h=(h*31+t[i])|0;
+  if(!cover.has(h))cover.set(h,(async()=>{
+    const i=new Image,u=URL.createObjectURL(s.bild);
+    try{i.src=u;await i.decode();const c=document.createElement('canvas');c.width=c.height=150;const x=c.getContext('2d',{alpha:false}),f=Math.min(150/i.naturalWidth,150/i.naturalHeight),b=i.naturalWidth*f,o=i.naturalHeight*f;
+      x.fillStyle='#fff';x.fillRect(0,0,150,150);x.imageSmoothingQuality='high';x.drawImage(i,(150-b)/2,(150-o)/2,b,o);
+      return await new Promise(j=>c.toBlob(j,'image/jpeg',.88))||new Blob}
+    catch(e){return new Blob}finally{URL.revokeObjectURL(u)}})());
+  return cover.get(h)}
+
+// Neue Dateien kommen ans Ende der Liste, eine Auswahl nach der anderen
+let auswahl=Promise.resolve();const nehmen=dateien=>{const d=[...dateien],mein=liest;auswahl=auswahl.then(()=>mein===liest&&einlesen(d,mein)).catch(()=>{})};
+const gleich=(a,b)=>a.name===b.name&&a.size===b.size&&a.lastModified===b.lastModified;
+async function einlesen(dateien,mein){
+  let t=[...dateien].filter(d=>(/\.mp3$/i.test(d.name)||/^audio\/(mpeg|mp3)$/.test(d.type))&&!d.name.startsWith('._')&&d.size>0);
+  if(!dateien.length)return;
+  if(!t.length)return melde(_('Da ist kein MP3 dabei. Andere Formate gehen leider nicht.'));
+  const pfad=d=>d.webkitRelativePath||d.name;t.sort((a,b)=>pfad(a).localeCompare(pfad(b),sprache,{numeric:true}));
+  t=t.filter(d=>!lieder.some(s=>gleich(s.datei,d)));if(!t.length)return melde(_('Schon in der Liste.'));
+  const neu=[];
+  for(const d of t){if(!(neu.length%5))melde(_('Lese Titel … {} von {}',neu.length,t.length));
+    try{const s=await lesen(d);s.klein=await kleinesBild(s);s.bild=null;neu.push(s)}catch(e){}
+    if(mein!==liest)return}
+  lieder=[...lieder,...neu];melde(neu.length?_('Lieder: {}',lieder.length)+(neu.length<t.length?', '+_('nicht lesbar: {}',t.length-neu.length):''):_('Die Dateien lassen sich nicht lesen.'));
+  $('l').append(...neu.map(s=>{const l=document.createElement('li'),b=document.createElement('button'),k=document.createElement('small'),x=document.createElement('button');
+    b.type='button';b.textContent=s.name;k.textContent=[s.wer,s.album].filter(Boolean).join(' · ');b.append(k);b.onclick=()=>abspielen(lieder,lieder.indexOf(s));l.dataset.t=text(s);
+    x.type='button';x.className='x';x.textContent='✕';x.setAttribute('aria-label',_('Aus der Liste nehmen: {}',s.name));x.onclick=()=>{l.remove();entfernen(s)};l.append(b,x);return l}));
+  $('b').hidden=$('l').hidden=!lieder.length;markieren();anhaengen(neu)}
+
+// Entfernt wird nur aus der Liste, die Datei bleibt. Ist sie gerade in Arbeit, überspringt der ESP32 das Lied. Er zählt nur die
+// übrigen, deshalb gehen alle Aufträge der Reihe nach hinaus.
+let kette=Promise.resolve();const reihe=f=>kette=kette.then(f,f);
+function entfernen(s){
+  lieder=lieder.filter(x=>x!==s);if(!lieder.length)return leeren();
+  melde(_('Lieder: {}',lieder.length));
+  reihe(async()=>{const i=meine?meine.liste.filter(x=>!x.weg).indexOf(s):-1;s.weg=true;if(i>=0)await tut('ohne '+i)})}
+function leeren(){
+  liest++;lieder=[];$('l').replaceChildren();$('b').hidden=$('l').hidden=true;melde('');
+  reihe(async()=>{if(!meine)return;meine=null;if(spielt)await tut('stopp');await tut('leeren')})}
+
+const zeile=(id,s)=>['geraet:'+id+':'+s.klein.size+':'+s.datei.size,text(s).replace(/[\x00-\x1f]+/g,' ').slice(0,200),''].join('\t')+'\n';
+// Liegt die Liste schon am Radio, kommen die neuen Lieder auch dort dazu. Die laufende Anfrage kennt sie nicht und fängt deshalb neu an
+const anhaengen=neu=>reihe(async()=>{
+  const m=meine;if(!m)return;neu=neu.filter(s=>!s.weg).slice(0,HOECHSTENS-m.liste.length);if(!neu.length)return;
+  try{for(let i=0;i<neu.length;i+=9){const t=neu.slice(i,i+9);await post('/nasliste?mehr='+m.liste.length,t.map(s=>zeile(m.id,s)).join(''));m.liste.push(...t)}}catch(e){}  // sonst ist es nicht mehr unsere Liste
+  abbruch?.abort();for(const w of[400,900])setTimeout(pflegen,w)});
+function abspielen(liste,nr){
+  stille();const ab=Math.max(0,Math.min(nr-50,liste.length-HOECHSTENS));liste=liste.slice(ab,ab+HOECHSTENS);nr-=ab;
+  const id=[...crypto.getRandomValues(new Uint8Array(4))].map(z=>z.toString(16).padStart(2,'0')).join('');
+  melde('');
+  reihe(async()=>{try{meine=null;
+    await post('/nasliste',liste.map(s=>zeile(id,s)).join(''));
+    meine={id,liste};await starten(text(liste[nr]),'spiele '+nr,z=>z.lied&&z.stand==='2')}
+  catch(e){melde(_('Das ging nicht: {}',__(e.message)))}
+  pflegen()})}
+// Der ESP32 sagt, ab welchem Lied und Byte er Daten braucht. Dann gehen alle restlichen Lieder in einer Anfrage hinaus.
+async function pflegen(){
+  if(!meine||sendet)return;sendet=true;const m=meine;
+  try{const a=await(await fetch('/zuspiel?'+m.id)).text();
+    if(a==='-'){if(meine===m)meine=null}
+    else{const[nr,ab]=a.split('\t').map(Number);
+      if(nr>=0&&m.liste[nr]){const l=m.liste,t=[...(ab?[]:[l[nr].klein]),...(l[nr+1]?[l[nr+1].klein]:[]),l[nr].datei.slice(ab)];
+        for(let i=nr+1;i<l.length;i++){if(l[i+1])t.push(l[i+1].klein);t.push(l[i].datei)}
+        const start=Date.now();abbruch=new AbortController;
+        try{await fetch('http://'+location.hostname+':8000/geraet?'+m.id+'&'+nr+'&'+ab+'&'+l.length,{method:'POST',mode:'no-cors',body:new Blob(t),signal:abbruch.signal})}
+        catch(e){if(Date.now()-start<300)await new Promise(j=>setTimeout(j,700))}
+        abbruch=null;sendet=false;return pflegen()}}
+  }catch(e){}
+  sendet=false}
+setInterval(pflegen,1000);
+
+const mischen=a=>{a=[...a];for(let i=a.length;i>1;){const j=Math.floor(Math.random()*i--);[a[i],a[j]]=[a[j],a[i]]}return a};
+$('alle').onclick=()=>abspielen(lieder,0);$('zuf').onclick=()=>abspielen(mischen(lieder),0);
+$('leer').onclick=leeren;$('wd').onclick=()=>$('d').click();$('wo').onclick=()=>$('o').click();$('wo').hidden=!('webkitdirectory'in $('o'))||matchMedia('(pointer:coarse)').matches;
+for(const i of['d','o'])$(i).onchange=()=>{const t=[...$(i).files];$(i).value='';nehmen(t)};
+document.ondragover=ev=>ev.preventDefault();document.ondrop=ev=>{ev.preventDefault();nehmen(ev.dataTransfer.files)};
+const tut=async b=>{try{await post('/nas',b)}catch(e){melde(_('Das geht gerade nicht.'))}nachsehen(400,2000);setTimeout(pflegen,200)};
+beiTaste=()=>{stille();setTimeout(pflegen,200)};
+function markieren(){document.querySelectorAll('[data-t]').forEach(l=>l.firstChild.classList.toggle('an',l.dataset.t===spielt))}
+
+// Ein Handy hält die Seite bei dunklem Bildschirm an, wenn sie keinen Ton abspielt. Völlige Stille zählt nicht als Ton,
+// deshalb läuft ein unhörbar leises 40-Hz-Brummen (-45 dB). Es bringt auch die Knöpfe auf den Sperrbildschirm.
+let leise=null,pausen=0;
+function stille(){
+  pausen=0;if(leise)return void leise.play().catch(()=>{});
+  if(!matchMedia('(pointer:coarse)').matches)return;
+  const n=160000,b=new DataView(new ArrayBuffer(44+n)),w=(i,t)=>[...t].forEach((z,j)=>b.setUint8(i+j,z.charCodeAt()));
+  w(0,'RIFF');b.setUint32(4,36+n,true);w(8,'WAVEfmt ');b.setUint32(16,16,true);b.setUint16(20,1,true);b.setUint16(22,1,true);b.setUint32(24,8000,true);b.setUint32(28,16000,true);b.setUint16(32,2,true);b.setUint16(34,16,true);w(36,'data');b.setUint32(40,n,true);
+  for(let i=0;i<n/2;i++)b.setInt16(44+2*i,184*Math.sin(i*Math.PI/100),true);
+  leise=new Audio(URL.createObjectURL(new Blob([b],{type:'audio/wav'})));leise.loop=true;leise.play().catch(()=>{});
+  if('mediaSession'in navigator)for(const[a,f]of[['nexttrack','weiter'],['previoustrack','zurueck'],['pause','stopp'],['stop','stopp'],['play','']])try{navigator.mediaSession.setActionHandler(a,()=>{if(!f)stille();tut(f||'fort')})}catch(e){}}
+// Steht die Musik länger, darf das Handy schlafen
+function wachen(an){if(!leise)return;pausen=an?0:pausen+1;if(an&&leise.paused)leise.play().catch(()=>{});if(pausen>5)leise.pause();if('mediaSession'in navigator)navigator.mediaSession.playbackState=an?'playing':'paused'}
+function sperrbild(titel){if(leise&&'mediaSession'in navigator&&navigator.mediaSession.metadata?.title!==titel)navigator.mediaSession.metadata=new MediaMetadata({title:titel,artist:'Gondolink'})}
+// Beim Verlassen der Seite wären Auswahl und Musik weg. Deshalb öffnen sich die anderen Seiten in einem Rahmen darüber,
+// und deren Verweis auf „Dieses Gerät“ schließt ihn wieder (teile.txt).
+let rahmen=null;
+function geraet(){if(!rahmen)return;rahmen.remove();rahmen=null;document.body.classList.remove('zu');radio()}
+for(const a of document.querySelectorAll('#ko a'))a.addEventListener('click',ev=>{
+  if(!lieder.length||ev.ctrlKey||ev.metaKey||ev.shiftKey)return;
+  ev.preventDefault();if(rahmen)return;
+  history.pushState(null,'');rahmen=document.createElement('iframe');rahmen.id='ra';rahmen.title='Gondolink';rahmen.src=a.href;document.body.append(rahmen);document.body.classList.add('zu')});
+onpopstate=geraet;
+onbeforeunload=ev=>{if(meine&&spielt)ev.preventDefault()};
+wach=()=>!!meine;
+beiLage=z=>{const an=z.lied&&z.spielt;wachen(an);spielt=an?z.name:'';markieren();if(an)sperrbild(spielt)};
+</script></body></html>

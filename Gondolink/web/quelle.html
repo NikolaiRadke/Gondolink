@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gondolink</title>@@ICON@@@@STIL@@
+<style>#uk{background:var(--k);border:1px solid var(--r);border-radius:10px;padding:14px;margin:12px 0}#uk div{display:flex;align-items:center;gap:8px}#uk b{flex:1;text-align:center;white-space:nowrap;font-size:min(1.9rem,7vw);font-variant-numeric:tabular-nums}#uk div button{width:52px;padding:0;font-size:1.3rem;touch-action:manipulation;user-select:none;-webkit-user-select:none}#uk div+div{margin-top:12px}#uk div+div button{flex:1;font-size:1rem}</style></head><body class="guss"><main>@@KOPF@@
+<h1 id="n">Radio</h1><div id="m" class="hin" role="status"></div><button id="um" class="w" hidden></button><section id="uk" hidden><div><button id="u1" aria-label="Frequenz tiefer">−</button><b id="uf" role="status"></b><button id="u2" aria-label="Frequenz höher">+</button></div><div><button id="u3" aria-label="Suchlauf abwärts">◀ <span>Suchlauf</span></button><button id="u4" aria-label="Suchlauf aufwärts"><span>Suchlauf</span> ▶</button></div></section>
+<button id="ms" hidden>☆ Laufenden Sender speichern</button><p id="hw" class="hin" hidden>Titel, Laufzeit und Anzahl der Lieder gibt das Radio hier nicht aus.</p>
+<section id="fv" hidden><div class="k"><h2>Favoriten</h2></div><ul id="fl"></ul></section>
+<section id="sv" hidden><div class="k"><h2>Alle Sender</h2></div><form id="s"><input id="f" type="search" placeholder="Sender suchen" aria-label="Sender suchen"><button class="w">Suchen</button></form><ul id="sl"></ul></section>
+</main>@@FUSS_HTML@@<script src="/gemeinsam.js?@@STAND@@"></script><script>
+uebersetzen(@@WORTE@@);
+const K=location.search.slice(1);
+let q=null,favoriten=[],sender=[],frisch=false,gelesen=false,laedt=false;
+const melde=t=>$('m').textContent=t,hatListe=()=>/^(DAB|FM|AM)/i.test(q.id);
+const dran=()=>lage.an1&&lage.k===K;
+const neu=f=>{favoriten=f;zeigen()};
+function filtern(){const w=$('f').value.trim().toLowerCase();
+  $('sl').replaceChildren(...sender.filter(s=>s.name.toLowerCase().includes(w)).map(s=>senderReihe(K,s.name,'eintrag '+K+' '+s.nr,favoriten,neu,{})));laufendes()}
+function zeigen(){favoritenZeigen(favoriten,K);$('sv').hidden=!sender.length;filtern();knopf()}
+$('ms').onclick=()=>platzWahl(K,lage.name||q.name,'jetzt',favoriten,neu);
+// Was keine Liste hat, startet mit einem Knopf. DAB braucht ihn nur, bis die Sender einmal gelesen sind
+function knopf(){const leer=istDAB(q)&&!sender.length;
+  $('um').hidden=dran()||!!warte||!gelesen||istDAB(q)&&!leer;$('um').textContent=leer?_('Sender einlesen'):'▶ '+_('Abspielen');
+  $('hw').hidden=!istMedium(q);$('ms').hidden=!dran()||!!warte||!frisch||laedt||istDAB(q);melde(!leer||!gelesen?'':laedt||dran()?_('Lade …'):_('Das Radio nennt seine Sender nur, während {} läuft. Einmal einlesen genügt, dann stehen sie immer hier.',q.name))}
+$('um').onclick=()=>{starten(q.name,'quelle '+K,z=>z.k===K);knopf()};$('f').oninput=filtern;$('s').onsubmit=ev=>{ev.preventDefault();filtern();$('f').blur()};
+// UKW: Frequenz in kHz, Grenzen und Schrittweite nennt das Radio
+let khz=0,band=[],sucht=false,stellt=false,ziel=null,stellZeit=0;
+const ukw=()=>/^FM/i.test(q?.id)&&dran();
+function ukwZeigen(){$('uk').hidden=!ukw()||!+band[1];$('uf').textContent=(khz/1000).toLocaleString(sprache,{minimumFractionDigits:1,maximumFractionDigits:2})+' MHz';
+  for(const b of['u1','u2','u3','u4'])$(b).disabled=sucht;if(!sucht){$('u1').disabled=khz<=band[0];$('u2').disabled=khz>=band[1]}}
+async function ukwLesen(){const r=await fetch('/ukw');if(!r.ok)throw Error('');const[f,...b]=(await r.text()).split('\t');if(!stellt&&Date.now()-stellZeit>1500){khz=+f;band=b.map(Number);ukwZeigen()}return+f}
+async function stellen(d){  // immer nur eine Änderung unterwegs, danach gilt der neueste Wert
+  const s=band[2]||50;ziel=khz=Math.max(band[0],Math.min(band[1],(d>0?Math.floor(khz/s):Math.ceil(khz/s))*s+d*s));stellZeit=Date.now();ukwZeigen();if(stellt)return;stellt=true;
+  try{while(ziel!==null){const z=ziel;ziel=null;await befehl('ukw '+z)}}catch(e){melde(_('Das geht gerade nicht.'))}
+  stellt=false;stellZeit=Date.now();nachsehen(1600,4000)}
+// Das Radio meldet nicht, wann es fertig ist: Dann bleibt die Frequenz stehen
+async function suchen(taste){
+  sucht=true;stellZeit=0;ukwZeigen();
+  try{await befehl('taste '+taste);for(let alt=0,seit=Date.now(),bis=seit+45000;Date.now()<bis&&ukw();){
+    await new Promise(j=>setTimeout(j,250));const f=await ukwLesen();if(f!==alt){alt=f;seit=Date.now()}else if(Date.now()-seit>1500)break}}
+  catch(e){melde(_('Das geht gerade nicht.'))}
+  sucht=false;ukwZeigen();nachsehen(0,2500)}
+halten($('u1'),()=>stellen(-1));halten($('u2'),()=>stellen(1));$('u3').onclick=()=>suchen(4);$('u4').onclick=()=>suchen(3);
+beiLage=async z=>{
+  if(!q){q=quellen.find(x=>x.k===K);if(!q)return;$('n').textContent=q.name;
+    if(hatListe())try{const[f,s]=await Promise.all([gemerkt('f',K),istDAB(q)?gemerkt('s',K):[]]);if(!frisch){favoriten=f;sender=s}}catch(e){}
+    gelesen=true;zeigen()}
+  laufendes();knopf();ukwZeigen();if(ukw()&&!sucht)ukwLesen().catch(()=>{});
+  if(!dran())frisch=false;
+  else if(!frisch&&hatListe()){frisch=laedt=true;
+    try{neu(await listeLesen('f',K));if(istDAB(q))sender=await listeLesen('s',K)}catch(e){frisch=false}
+    laedt=false;zeigen()}};
+</script></body></html>

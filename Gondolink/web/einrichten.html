@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Gondolink</title>
+<style>
+@@CSS@@
+*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;background:var(--g);color:var(--t);font:16px/1.4 system-ui,sans-serif}
+main{max-width:480px;margin:0 auto;padding:16px}h1{font-size:1.4rem;margin:.2em 0}label{display:block;margin:14px 0 4px}
+input,select,button{font:inherit;color:inherit;border:1px solid var(--r);border-radius:8px;background:var(--k);min-height:46px;padding:0 12px;width:100%}
+button{background:var(--a);border-color:var(--a);color:var(--g);margin-top:18px;cursor:pointer}button:disabled{opacity:.45}
+.o{display:flex;align-items:center;gap:8px;margin-top:8px}.o input{width:auto;min-height:0}#m{margin:1em 0;min-height:1.4em}#i{font-size:1.2rem}.r{margin:0 0 12px}.r select{width:auto;min-height:38px}
+</style></head><body><main>@@MARKE@@<p class="r"><select id="sp" aria-label="Sprache"></select></p><h1>WLAN einrichten</h1>
+<form id="f"><label for="n">WLAN, in dem auch das Radio ist</label><select id="n"></select>
+<div id="ad" hidden><label for="a">Name des WLANs</label><input id="a" maxlength="32" autocapitalize="off"></div>
+<label for="p">WLAN-Kennwort</label><input id="p" type="password" maxlength="63" autocomplete="off"><label class="o"><input type="checkbox" id="z">Kennwort anzeigen</label>
+<button id="k">Verbinden</button></form><div id="m" role="status">Suche WLANs …</div>
+<div id="g" hidden><p>Der ESP32 ist jetzt im Heimnetz unter dieser Adresse:</p><p><b id="i"></b></p>
+<ol><li>Schreib dir die Adresse auf.</li><li>Stell im Router ein, dass der ESP32 („Gondolink“) immer diese Adresse bekommt.</li><li>Trag sie am Radio in den Netzwerkeinstellungen als DNS-Server ein, beide Felder.</li><li>Verbinde dieses Gerät wieder mit deinem WLAN und öffne die Adresse im Browser.</li></ol></div>
+</main><script>
+@@JS@@
+uebersetzen({});
+const melde=t=>$('m').textContent=t;
+sprachwahl();
+$('z').onchange=()=>$('p').type=$('z').checked?'text':'password';
+$('n').onchange=()=>$('ad').hidden=$('n').value!=='';
+fetch('/wlans').then(r=>r.text()).then(t=>{const n=t.split('\n').filter(Boolean);
+  $('n').replaceChildren(...n.map(x=>new Option(x,x)),new Option(_('Anderes WLAN …'),''));$('n').onchange();melde(n.length?'':_('Kein WLAN gefunden. Der ESP32 kann nur 2,4 GHz.'))}).catch(()=>melde(_('Der ESP32 antwortet nicht. Lade die Seite neu.')));
+async function stand(){
+  try{const[s,t]=(await(await fetch('/stand')).text()).split('\t');
+    if(s==='da'){$('f').hidden=true;$('g').hidden=false;$('i').textContent=t;return melde(_('Verbunden! Das WLAN „Gondolink“ schaltet sich jetzt ab, diese Anleitung bleibt stehen.'))}
+    if(s==='fehler'){$('k').disabled=false;return melde(__(t))}}catch(e){}  // beim Verbinden reißt die Verbindung oft kurz ab
+  setTimeout(stand,1500)}
+$('f').onsubmit=async ev=>{ev.preventDefault();const n=$('n').value||$('a').value;if(!n)return melde(_('Bitte ein WLAN wählen.'));
+  $('k').disabled=true;melde(_('Verbinde mit {} … Das dauert bis zu 30 Sekunden.',n));
+  try{const r=await fetch('/wlan',{method:'POST',headers:{'X-Senderliste':'1'},body:n+'\n'+$('p').value+'\n'+sprache});if(!r.ok)throw 0;setTimeout(stand,2000)}
+  catch(e){$('k').disabled=false;melde(_('Das ging nicht. Versuch es noch einmal.'))}};
+</script></body></html>

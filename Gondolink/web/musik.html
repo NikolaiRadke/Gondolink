@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gondolink</title>@@ICON@@@@STIL@@
+<style>
+*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;background:var(--g);color:var(--t);font:16px/1.4 system-ui,sans-serif}
+main{max-width:640px;margin:0 auto;padding:16px 16px 200px}h1{font-size:1.4rem;margin:.2em 0}a{color:var(--a)}
+ul{list-style:none;margin:0;padding:0;background:var(--k);border:1px solid var(--r);border-radius:10px;overflow:hidden}
+li{border-top:1px solid var(--r)}li:first-child{border-top:0}
+button,input,select{font:inherit;color:inherit;border:1px solid var(--r);border-radius:8px;background:var(--k);min-height:42px;padding:0 12px}
+button{cursor:pointer}button:disabled{opacity:.45;cursor:default}.w{background:var(--a);border-color:var(--a);color:var(--g)}
+li{display:flex}li button{flex:1;min-width:0;border:0;border-radius:0;text-align:left;padding:9px 12px;overflow-wrap:anywhere}li .x{flex:none;width:48px;padding:0;text-align:center;color:var(--l)}[data-z]{font-size:1.4rem}li .x:disabled{opacity:1;color:var(--a)}
+h2{font-size:1.1rem;margin:0}#ml{max-height:40vh;overflow:auto}#mv{margin-bottom:22px}
+li button:focus-visible{outline:2px solid var(--a);outline-offset:-2px}small{display:block;color:var(--l)}.an{color:var(--a);font-weight:600}
+.z{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}.z input,.z select{flex:1;min-width:150px}
+#m{min-height:1.4em;color:var(--l);margin:.6em 0}#p{display:flex;flex-wrap:wrap;gap:6px}#p button{min-height:34px;padding:0 10px}
+</style></head><body><main>@@KOPF@@
+<h1>Musik vom NAS</h1>
+<section id="mv" hidden><h2>Meine Liste</h2><div class="z"><button id="mp" class="w">▶ Abspielen</button><button id="mw">Liste leeren</button></div><ul id="ml"></ul></section>
+<div id="m" role="status"></div>
+<div class="z" id="sz" hidden><select id="s" aria-label="Mediaserver"></select></div>
+<form class="z" id="f" hidden><input id="q" type="search" placeholder="Titel, Interpret oder Album" aria-label="Suche"><button class="w">Suchen</button></form>
+<nav id="p" aria-label="Ordner"></nav>
+<div class="z" id="b" hidden><button id="alle" class="w">▶ Alles abspielen</button><button id="zuf">Zufällige Reihenfolge</button></div>
+<ul id="l" hidden></ul><div class="z"><button id="mehr" hidden>Mehr anzeigen</button></div>
+</main>@@FUSS_HTML@@
+<script src="/gemeinsam.js?@@STAND@@"></script><script>
+uebersetzen(@@WORTE@@);
+const melde=t=>$('m').textContent=t,HOECHSTENS=500,SEITE=50;
+const post=async(wohin,body)=>{const r=await fetch(wohin,{method:'POST',headers:{'X-Senderliste':'1'},body});if(!r.ok)throw Error(await r.text());return r};
+const xml=t=>new DOMParser().parseFromString(t,'text/xml'),alle=(k,n)=>[...k.getElementsByTagNameNS('*',n)],wert=(k,n)=>alle(k,n)[0]?.textContent.trim()||'';
+const esc=t=>t.replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+let server=[],hier=null,weg=[],lieder=[],lauf=0;
+
+async function soap(s,was,felder){
+  const i=`<?xml version="1.0" encoding="utf-8"?><s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/" s:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/"><s:Body><u:${was} xmlns:u="${s.typ}">`+
+    Object.entries(felder).map(([k,v])=>`<${k}>${esc(String(v))}</${k}>`).join('')+`</u:${was}></s:Body></s:Envelope>`;
+  return xml(await(await post('/holen',s.steuer+'\n"'+s.typ+'#'+was+'"\n'+i)).text())}
+// Ein Ordner: {id,name} oder eine Suche: {suche,name}. Liefert Unterordner, Lieder und die Gesamtzahl.
+async function seite(o,ab,zahl=SEITE){
+  const f={Filter:'*',StartingIndex:ab,RequestedCount:zahl,SortCriteria:''};
+  const x=await soap(hier,o.suche?'Search':'Browse',o.suche?{ContainerID:'0',SearchCriteria:o.suche,...f}:{ObjectID:o.id,BrowseFlag:'BrowseDirectChildren',...f});
+  const d=xml(wert(x,'Result')),r={ordner:[],lieder:[],gesamt:+wert(x,'TotalMatches')||0,zahl:+wert(x,'NumberReturned')||0};
+  for(const k of d.documentElement.children){
+    const name=wert(k,'title');
+    if(k.localName==='container')r.ordner.push({id:k.getAttribute('id'),name,zahl:k.getAttribute('childCount')});
+    else if(k.localName==='item'&&/audioItem/.test(wert(k,'class'))&&!name.startsWith('._')){
+      const res=alle(k,'res').map(e=>({art:(e.getAttribute('protocolInfo')||'').split(':')[2]||'',url:e.textContent.trim()})),mp3=res.find(e=>/^audio\/(mpeg|mp3|x-mp3)$/i.test(e.art)&&/^http:/.test(e.url));
+      const wer=wert(k,'artist')&&(alle(k,'artist').find(a=>/performer/i.test(a.getAttribute('role')||''))||alle(k,'artist')[0]).textContent.trim()||wert(k,'creator');
+      const bild=alle(k,'albumArtURI').sort((a,b)=>/JPEG_TN/.test(b.outerHTML)-/JPEG_TN/.test(a.outerHTML))[0]?.textContent.trim()||'';
+      r.lieder.push({name,wer,album:wert(k,'album'),url:mp3?encodeURI(mp3.url).replace(/%25(?=[0-9a-f]{2})/gi,'%'):'',bild:/^http:/.test(bild)?encodeURI(bild).replace(/%25(?=[0-9a-f]{2})/gi,'%'):'',art:(res[0]?.art||'').replace(/^audio\/(x-)?/,'')})}}
+  return r}
+const text=s=>(s.wer?s.wer+' - ':'')+s.name;
+function knopf(name,klein,f,aus){const l=document.createElement('li'),b=document.createElement('button'),k=document.createElement('small');b.type='button';b.textContent=name;k.textContent=klein;if(klein)b.append(k);b.disabled=!!aus;b.onclick=f;l.append(b);return l}
+function pfad(){$('p').replaceChildren(...weg.map((o,i)=>{const b=document.createElement('button');b.textContent=o.name;b.disabled=i===weg.length-1;b.onclick=()=>{weg=weg.slice(0,i+1);oeffnen()};return b}))}
+async function oeffnen(){
+  const o=weg[weg.length-1],mein=++lauf;pfad();lieder=[];$('l').replaceChildren();$('l').hidden=$('b').hidden=$('mehr').hidden=true;melde(_('Lade …'));
+  o.ab=0;await laden(o,mein)}
+async function laden(o,mein){
+  $('mehr').disabled=true;
+  try{const r=await seite(o,o.ab);if(mein!==lauf)return;
+    o.gesamt=r.gesamt;o.ab+=r.zahl;
+    for(const k of r.ordner)$('l').append(knopf('📁 '+k.name,k.zahl>0?_('{} Einträge',k.zahl):'',()=>{weg.push(k);oeffnen()}));
+    for(const s of r.lieder){const i=lieder.length;lieder.push(s);const z=knopf(s.name,[s.wer,s.album,s.url?'':_('nur MP3 möglich, nicht {}',s.art)].filter(Boolean).join(' · '),()=>abspielen(i),!s.url);z.dataset.t=text(s);if(s.url)z.append(plus(s));$('l').append(z)}
+    $('l').hidden=!$('l').children.length;$('b').hidden=!lieder.some(s=>s.url);
+    $('mehr').hidden=!r.zahl||o.ab>=o.gesamt;melde($('l').hidden?_('Hier ist nichts.'):$('mehr').hidden?'':_('{} von {}',o.ab,o.gesamt));markieren()}
+  catch(e){if(mein===lauf)melde(_('Der Mediaserver antwortet nicht.'))}
+  $('mehr').disabled=false}
+$('mehr').onclick=()=>laden(weg[weg.length-1],lauf);
+const mischen=a=>{for(let i=a.length;i>1;){const j=Math.floor(Math.random()*i--);[a[i],a[j]]=[a[j],a[i]]}return a};
+async function sammeln(o,zufall){  // alle Lieder des Ordners, bei sehr vielen eine zufällige Auswahl von Seiten
+  let ab=Array.from({length:Math.ceil(o.gesamt/SEITE)},(_,i)=>i*SEITE);if(zufall)mischen(ab);
+  const r=[];for(const a of ab){if(r.length>=HOECHSTENS)break;melde(_('Sammle Lieder … {}',r.length));r.push(...(await seite(o,a)).lieder.filter(s=>s.url))}
+  return(zufall?mischen(r):r).slice(0,HOECHSTENS)}
+const zeile=l=>[l.url,text(l).replace(/[\x00-\x1f]+/g,' ').slice(0,200),l.bild].join('\t')+'\n',titel=z=>z.split('\t')[1];
+async function senden(liste,nr){  // Zeilen wie in „Meine Liste“
+  if(!liste.length)return melde(_('Hier ist kein MP3 dabei.'));
+  melde(_('Schicke Lieder ans Radio: {}',liste.length));
+  let t='';const platz=new TextEncoder;let frei=196000;  // so viel passt in den Speicher des ESP32
+  for(const z of liste){frei-=platz.encode(z).length;if(frei<0)break;t+=z}
+  await post('/nasliste',t);
+  melde('');await starten(titel(liste[nr]),'spiele '+nr,z=>z.lied&&z.stand==='2')}
+const versuch=f=>async()=>{const k=[$('alle'),$('zuf'),$('mp')];k.forEach(b=>b.disabled=true);try{await f()}catch(e){melde(_('Das ging nicht: {}',__(e.message)))}k.forEach(b=>b.disabled=false)};
+const abspielen=i=>versuch(async()=>{  // ab dem angetippten Lied, dann der Rest der angezeigten Liste
+  const l=lieder.filter(s=>s.url),n=l.indexOf(lieder[i]),ab=Math.max(0,Math.min(n-50,l.length-HOECHSTENS));await senden(l.slice(ab,ab+HOECHSTENS).map(zeile),n-ab)})();
+$('alle').onclick=versuch(async()=>senden((await sammeln(weg[weg.length-1])).map(zeile),0));
+$('zuf').onclick=versuch(async()=>senden((await sammeln(weg[weg.length-1],true)).map(zeile),0));
+// „Meine Liste“ liegt auf dem ESP32. Spielt sie gerade, gelten Änderungen dort gleich mit
+let meine=[],kette=Promise.resolve();
+const reihe=f=>kette=kette.then(f).catch(async e=>{melde(_('Das ging nicht: {}',__(e.message)));await meineLesen().catch(()=>{})});
+const meineLesen=async()=>{meine=(await(await fetch('/meine')).text()).split('\n').filter(Boolean).map(z=>z+'\n');meineZeigen()};
+const klein=(zeichen,was,f)=>{const b=document.createElement('button');b.type='button';b.className='x';b.textContent=zeichen;b.title=was;b.setAttribute('aria-label',was);b.onclick=f;return b};
+function plus(s){const z=zeile(s),b=klein('＋',_('In meine Liste: {}',s.name),()=>{meine.push(z);meineZeigen();reihe(()=>post('/meine?mehr',z))});b.dataset.z=z;haken(b);return b}
+function haken(b){b.disabled=meine.includes(b.dataset.z);b.textContent=b.disabled?'✓':'＋'}
+function meineZeigen(){
+  $('mv').hidden=!meine.length;document.querySelectorAll('[data-z]').forEach(haken);
+  $('ml').replaceChildren(...meine.map((z,i)=>{const l=knopf(titel(z),'',()=>meineSpielen(i));l.dataset.t=titel(z);l.append(klein('✕',_('Aus der Liste nehmen: {}',titel(z)),()=>{
+    if(meine.length<2)return leeren();const n=meine.indexOf(z);meine.splice(n,1);meineZeigen();reihe(()=>post('/meine?ohne='+n,''))}));return l}));markieren()}
+function leeren(){meine=[];meineZeigen();
+  reihe(async()=>{if(await(await post('/meine?leer','')).text()!=='1')return;if(lage.lied&&lage.spielt)await befehl('stopp');await befehl('leeren');nachsehen(400,2000)})}
+const meineSpielen=i=>versuch(async()=>{await kette;await senden(meine,i)})();
+$('mp').onclick=()=>meineSpielen(0);$('mw').onclick=leeren;
+$('f').onsubmit=ev=>{ev.preventDefault();const q=$('q').value.trim().replace(/[\\"]/g,'\\$&');if(!q)return;
+  const felder=['dc:title','upnp:artist','upnp:album'].filter(f=>hier.suche==='*'||hier.suche.includes(f));
+  weg=[weg[0],{name:_('Suche: {}',$('q').value.trim()),suche:'upnp:class derivedfrom "object.item.audioItem" and ('+felder.map(f=>f+' contains "'+q+'"').join(' or ')+')'}];oeffnen()};
+function markieren(){const t=lage.lied&&lage.spielt?lage.name:'';document.querySelectorAll('[data-t]').forEach(l=>l.firstChild.classList.toggle('an',l.dataset.t===t))}
+beiLage=markieren;
+async function start(){
+  melde(_('Suche Mediaserver …'));
+  const orte=(await(await fetch('/mediaserver')).text()).split('\n').filter(Boolean);
+  for(const ort of orte)try{
+    const x=xml(await(await post('/holen',ort)).text()),basis=wert(x,'URLBase')||ort;
+    for(const d of alle(x,'service'))if(/:ContentDirectory:/.test(wert(d,'serviceType')))server.push({name:wert(x,'friendlyName'),typ:wert(d,'serviceType'),steuer:new URL(wert(d,'controlURL'),basis).href})}catch(e){}
+  if(!server.length)return melde(_('Kein Mediaserver gefunden. Schalte ihn am NAS oder Router ein und lade die Seite neu.'));
+  $('s').replaceChildren(...server.map((s,i)=>new Option(s.name,i)));$('sz').hidden=server.length<2;
+  let alt=0;try{alt=Math.max(0,server.findIndex(s=>s.name===localStorage.server))}catch(e){}
+  $('s').value=alt;$('s').onchange=()=>waehlen(+$('s').value);waehlen(alt)}
+async function waehlen(i){
+  hier=server[i];try{localStorage.server=hier.name}catch(e){}
+  weg=[{id:'0',name:hier.name}];$('f').hidden=true;oeffnen();
+  const s=hier;try{s.suche=wert(await soap(s,'GetSearchCapabilities',{}),'SearchCaps')}catch(e){s.suche=''}
+  if(s===hier)$('f').hidden=!/\*|dc:title/.test(s.suche)}
+meineLesen().catch(()=>{});start().catch(()=>melde(_('Der ESP32 antwortet nicht.')));
+</script></body></html>

@@ -1,0 +1,65 @@
+# How Gondolink works
+
+Radios with the Frontier chip Venice X fetch their station list from the manufacturer's directory,
+`airable.wifiradiofrontier.com`. Gondolink steps in between.
+
+## The way of a station
+
+1. **DNS:** the radio uses Gondolink as its DNS server. Gondolink answers with its own address when asked for
+   `airable.wifiradiofrontier.com` and forwards every other question to the DNS server your router announces.
+2. **HTTPS (port 443):** the radio asks for its directory. Gondolink builds the start page and the folder
+   "Gondolink" itself.
+3. **Passing on:** whatever Gondolink does not know, it requests from the real directory with the radio's own,
+   unchanged login and returns the answer. That is why the built-in stations and podcasts still work. An answer
+   with status 403 has to get through as well: it asks the radio to log in again.
+4. **HTTP (port 80):** station logos and covers, as PNG with 150 × 150 pixels, and the web interface.
+5. The radio then fetches the station directly from the broadcaster. Gondolink is not involved in that.
+
+## Why the certificate is public
+
+The radio insists on HTTPS but accepts a self-signed certificate, so `Gondolink/zertifikat.h` contains a self-made one
+including its private key. It protects nothing and is not meant to. If you prefer your own, run
+`python3 tools/zertifikat.py` and upload the sketch again.
+
+The radio makes three HTTPS requests in a row before it plays a station. With the usual encryption this takes
+about 4.5 seconds on an ESP32. `tls.h` therefore uses a plain RSA key exchange with a short key (1024 bits) and
+resumes earlier sessions. If a client rejects the short key twice, the long one (2048 bits) takes over. This is
+fine for a home network and nothing else.
+
+## Your own music
+
+To the radio, music from the NAS or from your phone is just another station, an MP3 stream from port 8000.
+
+- **NAS:** the browser talks to the media server through Gondolink (UPnP `Browse` and `Search`) and sends a list
+  of songs to the ESP32. The ESP32 fetches the files and passes on the MP3 frames in real time, with about
+  3 seconds in advance. It converts JPEG covers to PNG on the way. Progressive and grey JPEGs do not work, the
+  fixed picture appears instead.
+- **This device:** the browser sends the files to the ESP32, which reads them at the speed of the music. On phones
+  the page also plays an inaudible hum. Without it, the browser would stop the page when the screen goes dark.
+- **Podcasts:** the radio fetches an episode itself. After a pause or a jump, the ESP32 passes it on from the right
+  position, because the radio cannot do that with internet streams.
+
+## Remote control
+
+Gondolink controls the radio through FSAPI, the interface on port 80 that the manufacturer's app uses too. The
+default PIN is 1234. If your radio has a different one, the web page asks for it.
+
+Measured on a Kenwood M-7000S:
+
+- The radio loads a new station picture only when the station is selected again.
+- `play.addPreset` stores the station that is playing. Presets cannot be deleted or moved from outside.
+- The radio reveals presets, station lists and menus only while that source is playing. Gondolink keeps the last
+  state in flash.
+- While the radio loads more of a long list, it answers `FS_NODE_BLOCKED` for 1 to 2 seconds.
+- After switching to internet radio, it starts its last station by itself.
+
+## Inside the ESP32
+
+- **Two cores:** core 1 runs both web servers including encryption, core 0 runs Wi-Fi, DNS and the music.
+- **Power saving:** 15 seconds after the last request the radio part of the ESP32 sleeps between the router's
+  beacons and the processor runs at 80 instead of 160 MHz.
+- **Memory:** one encrypted connection needs about 40 KB, so two at a time are avoided wherever possible.
+- **Flash:** `partitions.csv` gives the program 2.3 MB, 192 KB hold the current song list, the rest stations and
+  pictures. Wi-Fi credentials stay in the ESP32's own memory and never leave it.
+- **Troubleshooting:** `/zustand` shows restarts, Wi-Fi drops and memory, `/protokoll` the last 48 events (both in
+  German). Look through them before you post them in an issue, they contain addresses from your network.

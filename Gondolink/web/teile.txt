@@ -1,0 +1,206 @@
+Gemeinsame Teile aller Webseiten. bauen.py setzt sie in den Seiten für @@NAME@@ ein. CSS, LAUT_CSS, JS, LAUT_JS, QUELLEN_JS und BILD_JS
+liegen nur einmal im ESP32, als /gemeinsam.css und /gemeinsam.js. Nur die Einrichtung (einrichten.html) bringt alles selbst mit.
+=== CSS
+:root{color-scheme:light dark;--g:#f4f5f7;--k:#fff;--t:#1b1f24;--l:#5b6570;--r:#d9dee4;--a:#195f9b}
+@media(prefers-color-scheme:dark){:root{--g:#14171a;--k:#1e2327;--t:#e9edf0;--l:#9ba6b0;--r:#343b42;--a:#7db8ea}}
+#marke{margin:0 0 6px}#marke a{display:inline-flex;align-items:center;gap:10px;color:var(--t);text-decoration:none}#marke img{width:64px;height:64px;margin:-4px 0}#marke b{display:block;font-size:1.5rem;font-weight:600;line-height:1.2}#marke small{display:block;font-size:.8rem;color:var(--l)}
+button,select,.kn{box-shadow:inset 0 0 0 99px transparent;transition:box-shadow .15s,border-color .15s}
+@media(hover:hover){:is(button,select,.kn):not(:disabled):hover{box-shadow:inset 0 0 0 99px color-mix(in srgb,currentColor 13%,transparent);border-color:var(--a)}summary:hover{text-decoration:underline}}
+:is(button,select,.kn):not(:disabled):active{box-shadow:inset 0 0 0 99px color-mix(in srgb,currentColor 26%,transparent)}
+:is(button,select,.kn,summary):focus-visible{outline:2px solid var(--a);outline-offset:1px}
+=== ICON
+<link rel="icon" type="image/png" sizes="192x192" href="/icon.png"><link rel="apple-touch-icon" href="/icon.png">
+=== STIL
+<link rel="stylesheet" href="/gemeinsam.css?@@STAND@@">
+=== MARKE
+<header id="marke"><a href="/"><img src="/symbol.svg" alt=""><span><b>Gondolink</b><small>Your Music. Your Radio. Senza limiti.</small></span></a></header>
+=== VERSION
+0.9.0
+=== KOPF
+<div id="ko">@@MARKE@@<a id="hb" class="kn" href="/" aria-label="Start" title="Start"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.500 11.500L12 4l8.500 7.500M6 9.500V20h12V9.500M10 20v-5.500h4V20"/></svg></a><a id="ib" class="kn" href="/info" aria-label="Über Gondolink" title="Über Gondolink"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M12 11v5.500M12 7.500v.1"/></svg></a></div>
+=== JS
+const $=i=>document.getElementById(i),SPRACHEN={de:'Deutsch',en:'English',es:'Español',fr:'Français',it:'Italiano'},WORTE=@@WORTE@@;
+let sprache='';try{sprache=localStorage.sprache}catch(e){}
+if(!SPRACHEN[sprache])sprache=navigator.languages.map(s=>s.slice(0,2).toLowerCase()).find(s=>SPRACHEN[s])||'en';
+document.documentElement.lang=sprache;
+const LAND=(navigator.language.match(/-([a-z]{2})$/i)?.[1]||{de:'DE',en:'GB',es:'ES',fr:'FR',it:'IT'}[sprache]).toUpperCase(),NR=Object.keys(SPRACHEN).indexOf(sprache)-1;
+// _ übersetzt einen Text und setzt die Werte für {} ein, __ auch fertige Meldungen vom ESP32, in denen die Werte schon stehen
+const _=(t,...w)=>((NR<0?t:WORTE[t]?.[NR])||t).replace(/\{\}/g,()=>w.shift());
+function __(t){
+  if(NR<0||!t||WORTE[t])return _(t);
+  for(const k in WORTE)if(k.includes('{}')){const m=t.match('^'+k.replace(/[.?*+()|[\]\\^$]/g,'\\$&').replaceAll('{}','(.*)')+'$');if(m)return _(k,...m.slice(1).map(w=>_(w)))}
+  return t}
+// Setzt die Wörter der Seite ein und übersetzt, was schon in ihr steht
+function uebersetzen(neu){Object.assign(WORTE,neu);const w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);for(let n;n=w.nextNode();){const t=n.data.trim();if(WORTE[t])n.data=n.data.replace(t,()=>_(t))}
+  for(const a of['aria-label','placeholder','title'])for(const e of document.querySelectorAll('['+a+']'))e.setAttribute(a,_(e.getAttribute(a)))}
+function sprachwahl(f){$('sp').append(...Object.entries(SPRACHEN).map(([k,n])=>new Option(n,k)));$('sp').value=sprache;
+  $('sp').onchange=async()=>{try{localStorage.sprache=$('sp').value}catch(e){}if(f)await f($('sp').value);location.reload()}}
+=== QUELLEN_JS
+// Quellen des Radios. Welche das Internetradio ist, entscheidet nas.h genauso
+const befehl=t=>fetch('/nas',{method:'POST',headers:{'X-Senderliste':'1'},body:t}).then(r=>{if(!r.ok)throw Error('')});
+const istIR=q=>/^(IR|AIRABLE_RADIO)$/.test(q.id)||/internet/i.test(q.name),istDAB=q=>/^DAB/i.test(q.id),istMedium=q=>/^(CD|USB|MP$)/i.test(q.id);
+const quellenLesen=async()=>{const[z,...m]=(await(await fetch('/start')).text()).split('\n').filter(Boolean);
+  return[z.split('\t'),m.map(q=>{const[k,id,name,w]=q.split('\t');return{k,id,name:name||id,waehlbar:w!=='0'}})]};
+// Favoriten (f) oder Sender (s) der Quelle k. gemerkt sind sie immer da, listeLesen fragt das Radio, solange die Quelle läuft.
+// Nach dem Umschalten braucht es ein paar Sekunden, bis es sie hergibt
+const eintraege=t=>t.split('\n').filter(Boolean).map(z=>{const[nr,name]=z.split('\t');return{nr,name}});
+const gemerkt=async(art,k)=>eintraege(await(await fetch('/gemerkt?'+art+k)).text());
+async function listeLesen(art,k,versuche=20){
+  for(;;){const r=await fetch('/liste?'+art+k);if(r.ok)return eintraege(await r.text());
+    if(!--versuche)throw Error('');await new Promise(j=>setTimeout(j,1000))}}
+
+// ---------- Fußzeile, auf jeder Seite gleich: was am Radio läuft und die Tasten dazu
+// lage ist der letzte Stand vom Radio. Mit beiLage erfährt die Seite davon, mit beiTaste, dass gleich Musik losgeht. wach: auch im Hintergrund fragen
+let quellen=[],geraetName='',lage={},warte=null,fragtRadio=false,pinGefragt=false;
+let beiLage=()=>{},beiTaste=()=>{},wach=()=>false;
+const bildAdresse=u=>{try{const a=new URL(u,location);return/^airable\./.test(a.hostname)?a.pathname:/^https?:$/.test(a.protocol)&&u?a.href:''}catch(e){return''}};  // Bilder aus dem Verzeichnis liegen auf dem ESP32
+async function radio(){
+  if(fragtRadio)return;fragtRadio=true;
+  try{const f=(await(await fetch('/radio?mehr')).text()).split('\t').map(x=>x.trim()),z={};
+    'an name titel meldung laut stufen k bild woher letzter stand ort dauer nr zahl stumm'.split(' ').forEach((n,i)=>z[n]=f[i]||'');
+    lautZeigen(z.an,z.laut,+z.stufen);if(Date.now()-lautZeit>3000)stummZeigen(z.stumm);
+    if(!quellen.length&&z.an!=='-'){const[g,m]=await quellenLesen();quellen=m;geraetName=g[0];$('kb').hidden=g[8]!=='1'}
+    const q=z.q=quellen.find(q=>q.k===z.k);z.an1=z.an==='1';z.lied=z.woher==='/musik'||z.woher==='/geraet';z.pod=z.woher==='/podcast';
+    z.ir=!!q&&istIR(q)&&!z.woher;z.medium=!!q&&istMedium(q);z.spielt=z.an1&&(z.medium?z.stand==='2':/[124]/.test(z.stand));lage=z;
+    if(warte?.da&&(z.meldung||z.an1&&warte.fertig(z)||Date.now()>warte.bis))warte=null;
+    fuss();beiLage(z);
+    if(/PIN/.test(z.meldung)&&!pinGefragt){pinGefragt=true;const p=prompt(_('Welche PIN hat das Radio? Sie steht in den Netzwerkeinstellungen des Radios.'));if(p){await befehl('pin '+p.trim());setTimeout(radio,500)}}
+  }catch(e){if(warte&&Date.now()>warte.bis)warte=null;if(!warte)fuss(_('Der ESP32 antwortet nicht.'))}
+  fragtRadio=false;if(warte)setTimeout(radio,1500)}
+const quellenName=z=>z.pod?'Podcasts':z.woher==='/musik'?'NAS':z.woher?_('Dieses Gerät'):z.q?.name||'';  // wie auf den Kacheln
+function fuss(fehler){
+  const z=lage,ruhe=!!(fehler||warte||!z.an1),halt=!z.spielt,name=z.name||z.q?.name||_('Das Radio ist an.');
+  const text=fehler||(warte?warte.text||_('{} startet …',warte.name):z.meldung?__(z.meldung):z.an1?name:_('Das Radio ist aus.'));
+  const klein=ruhe||z.meldung?'':z.lied?_(halt?'Angehalten bei Lied {} von {}':'Lied {} von {}',+z.nr+1,z.zahl):z.medium&&!/[23]/.test(z.stand)?_('Lade …'):halt&&(z.ir||z.pod||z.medium)?_('Angehalten'):z.titel;
+  $('t').textContent='';const quelle=ruhe||z.meldung?'':quellenName(z);if(quelle&&quelle!==text)$('t').append(bau('small',quelle));$('t').append(text);if(klein){const s=document.createElement('small');s.textContent=klein;$('t').append(s)}
+  const b=ruhe?'':bildAdresse(z.bild);if(b!==($('fb').getAttribute('src')||''))b?$('fb').src=b:$('fb').removeAttribute('src');$('fb').hidden=!b;
+  $('zurueck').hidden=$('weiter').hidden=ruhe||!z.lied&&!z.medium;$('stopp').hidden=ruhe||!(z.lied||z.pod||z.medium||z.ir&&(z.spielt||+z.letzter));
+  const bereit=!z.medium||/[23]/.test(z.stand);$('zurueck').disabled=!bereit||z.lied&&!+z.nr;$('weiter').disabled=!bereit||z.lied&&+z.nr+1>=+z.zahl;$('stopp').disabled=!bereit;
+  const k=$('stopp'),was=_(halt?'Abspielen':z.lied||z.medium||z.pod&&+z.dauer?'Pause':'Anhalten');k.textContent=halt?'▶':was===_('Pause')?'⏸':'⏹';k.title=was;k.setAttribute('aria-label',was);
+  verlauf(+z.ort,!ruhe&&(z.lied||z.pod)?+z.dauer:0,z.stand==='2')}
+// Etwas starten: tun ist ein Befehl oder eine Funktion, fertig(lage) sagt, ob es läuft
+async function starten(name,tun,fertig,ms=20000,text=''){
+  const w=warte={name,fertig,text,bis:Date.now()+ms};fuss();
+  try{await(typeof tun==='string'?befehl(tun):tun());w.da=true;setTimeout(radio,1000)}
+  catch(e){if(warte===w){warte=null;fuss(e.message?_('Das ging nicht: {}',__(e.message)):_('Das geht gerade nicht.'))}}}
+// Gemeinsame Bausteine der Seiten DAB, Internetradio und Podcasts: eine Zeile mit Bild, Text und Pfeil, dahinter weitere Tasten
+const bau=(art,text,k)=>{const e=document.createElement(art);e.textContent=text;if(k)e.className=k;return e};
+function eintrag(name,titel,tun,{bild,klein,pfeil}={},...k){const l=bau('li',''),b=taste('',titel,tun),n=bau('span',name,'n');b.className='p';
+  if(klein)n.append(bau('small',klein));if(bild)b.append(bild);b.append(n);if(pfeil)b.append(bau('span','›','ab'));l.append(b,...k);return l}
+const zurueckReihe=(text,tun)=>eintrag(text,_('Zurück'),tun,{bild:bau('span','‹','b o')});
+const laufendes=()=>document.querySelectorAll('[data-n]').forEach(b=>b.classList.toggle('an',lage.k===b.dataset.k&&!lage.woher&&lage.spielt&&lage.name===b.dataset.n));
+const merkbar=(l,k,name)=>{const b=l.firstChild;b.dataset.k=k;b.dataset.n=name;return l};
+// Sender einer Quelle: antippen spielt, der Stern legt ihn auf einen Platz. plaetze = null: ohne Stern
+const senderReihe=(k,name,was,plaetze,neu,mehr,...t)=>merkbar(eintrag(name,_('Am Radio spielen'),()=>{const alt=lage.name;starten(name,was,z=>(k===null?z.ir:z.k===k)&&z.spielt&&!z.woher&&(z.name===name||z.name!==alt),30000)},mehr,...plaetze?[stern(name,plaetze,()=>platzWahl(k,name,was,plaetze,neu))]:[],...t),k,name);
+const bearbeiten=()=>$('ed').onclick=()=>{const an=$('l').classList.toggle('e');$('ed').textContent=_(an?'Fertig':'Bearbeiten');$('ed').setAttribute('aria-pressed',an)};
+// Das Menü des Herstellers in der Liste al. Das Radio gibt es nur her, solange die Quelle läuft, was einmal geladen ist, bleibt stehen.
+// Der Weg durch die Ordner steht hinter dem # in der Adresse, damit die Zurück-Taste eine Ebene höher führt
+function menue(quelle,plaetze,neu){
+  const da={},titel={};let laedt='-',fehlt='-',sucht=false;  // fehlt: Diesen Ordner gibt das Radio nicht her, dann nicht weiter fragen
+  const weg=()=>location.hash.match(/^#m([\d.]+)$/)?.[1]||'',dran=()=>quelle()&&lage.an1&&lage.k===quelle().k&&!warte;
+  const geh=w=>{fehlt='-';history.pushState(null,'',w?'#m'+w:location.pathname);zeigen();$('ak').scrollIntoView()};
+  function zeigen(){
+    const w=weg(),s=da[w],k=quelle()?.k,vor=w&&w+'.';$('al').hidden=$('am').hidden=$('ah').hidden=true;if($('ao'))$('ao').hidden=true;$('e').hidden=!sucht;if(sucht)return;
+    const z=w?[zurueckReihe(titel[w]||_('Zurück'),()=>geh(w.replace(/\.?\d+$/,'')))]:[];
+    if(s)z.push(...s.liste.map(x=>x.art==='s'?senderReihe(k,x.name,'menue '+k+' '+vor+x.nr+' '+x.name,plaetze(),neu,{}):
+      eintrag(x.name,_('Öffnen: {}',x.name),()=>{titel[vor+x.nr]=x.name;geh(vor+x.nr)},{bild:bau('span','📁','b o'),pfeil:true})));
+    $('al').replaceChildren(...z);$('al').hidden=!z.length;$('am').hidden=!s?.ab;$('am').disabled=laedt===w;
+    const t=s?s.liste.length?'':_('Hier ist nichts.'):fehlt===w?_('Das geht gerade nicht.'):dran()?_('Lade …'):quelle()?_('Die Ordner zeigt das Radio nur, während {} läuft. Die Suche geht immer.',quelle().name):'';
+    $('ah').textContent=warte&&!s?_('Lade …'):t;$('ah').hidden=!t;if($('ao'))$('ao').hidden=!!(s||warte||dran()||!quelle());laufendes();if(!s)holen(w)}
+  async function holen(w){
+    if(laedt===w||fehlt===w||!dran())return;laedt=w;const s=da[w],ab=s?.ab||'-1';$('am').disabled=true;
+    try{for(let i=12;laedt===w&&dran();){const r=await fetch('/menue?'+quelle().k+'&'+w+'&'+ab);
+        if(r.ok){const[n,...z]=(await r.text()).split('\n');da[w]={ab:n,liste:[...s?s.liste:[],...z.filter(Boolean).map(x=>{const[nr,art,name]=x.split('\t');return{nr,art,name}})]};break}
+        if(!--i)break;await new Promise(j=>setTimeout(j,1000))}}catch(e){}
+    if(laedt!==w)return;laedt='-';if(da[w]===s&&dran())fehlt=w;if(weg()===w)zeigen()}
+  $('am').onclick=()=>holen(weg());addEventListener('popstate',zeigen);
+  if($('ao'))$('ao').onclick=()=>{const q=quelle();starten(q.name,'quelle '+q.k,z=>z.k===q.k);zeigen()};
+  let vorher;
+  return{zeigen,suche(an){sucht=an;zeigen()},lage(){laufendes();const d=!!dran()+' '+!!warte+quelle()?.k;if(d!==vorher){vorher=d;fehlt='-';zeigen()}else if(!sucht&&!da[weg()])holen(weg())}}}
+// Favoriten sind die Speicherplätze am Radio, 1 bis 10 liegen auch auf der Fernbedienung. Das Radio speichert nur, was gerade spielt
+function favoritenZeigen(f,k){$('fv').hidden=!f.length;
+  $('fl').replaceChildren(...f.map(e=>merkbar(eintrag(e.name,_('Am Radio spielen'),()=>starten(e.name,'platz '+k+' '+e.nr,z=>z.k===k&&z.spielt&&z.name===e.name),{bild:bau('b',+e.nr+1,'nr')}),k,e.name)))}
+const stern=(name,f,tun)=>{const da=f.some(e=>e.name===name),b=taste(da?'★':'☆',_('Auf einen Platz am Radio legen: {}',name),tun);b.className='s'+(da?' da':'');return b};
+function platzWahl(k,name,befehl,f,neu){
+  const d=document.createElement('dialog'),h=document.createElement('p'),u=document.createElement('ol'),zu=()=>d.remove();h.textContent=_('Auf welchen Platz soll {}?',name);
+  for(let i=0;i<10;i++){const alt=f.find(e=>+e.nr===i),l=document.createElement('li'),b=taste('',_('Platz {}',i+1),()=>{zu();aufPlatz(k,i,name,befehl,alt,neu)}),n=document.createElement('b');n.className='nr';n.textContent=i+1;
+    b.append(n,alt?alt.name:_('frei'));if(!alt)b.className='frei';l.append(b);u.append(l)}
+  d.append(h,u,taste(_('Abbrechen'),_('Abbrechen'),zu));d.onclose=zu;document.body.append(d);d.showModal()}
+async function aufPlatz(k,i,name,befehl,alt,neu){
+  let f=null;starten(name,'merke '+i+' '+befehl,()=>!!f,45000,_('Speichere {} auf Platz {} …',name,i+1));
+  for(const w=warte;warte===w&&!f;){await new Promise(j=>setTimeout(j,1500));
+    if(w.da)try{const n=await gemerkt('f',k),e=n.find(e=>+e.nr===i);if(e&&(e.name===name||e.name!==alt?.name))f=n}catch(e){}}
+  try{neu(f||await gemerkt('f',k))}catch(e){}}  // auch wenn es nicht ging: Vielleicht liegt am Radio inzwischen etwas anderes
+const nachsehen=(...ms)=>ms.forEach(m=>setTimeout(radio,m));
+const taste1=t=>befehl(t).then(()=>nachsehen(400,1500,3000)).catch(()=>fuss(_('Das geht gerade nicht.')));
+$('stopp').onclick=()=>{const z=lage;
+  if(z.medium)return taste1('taste '+(z.spielt?2:1));
+  if(z.spielt)return taste1('stopp');
+  beiTaste();starten(z.name,z.lied?'fort':z.pod?'folge':z.letzter==='-1'?'nochmal':'sender '+z.letzter,n=>n.stand==='2')};
+$('zurueck').onclick=()=>{if(!lage.medium)beiTaste();taste1(lage.medium?'taste 4':'zurueck')};
+$('weiter').onclick=()=>{if(!lage.medium)beiTaste();taste1(lage.medium?'taste 3':'weiter')};
+$('fb').onerror=()=>$('fb').hidden=true;
+addEventListener('DOMContentLoaded',()=>{radio();setInterval(()=>document.hidden&&!wach()||warte||radio(),5000)});
+document.addEventListener('visibilitychange',()=>document.hidden||radio());
+=== BILD_JS
+// Bilder fürs Radio: auf 150 x 150 bringen und beim ESP32 ablegen
+const taste=(t,titel,f,aus)=>{const b=document.createElement('button');b.type='button';b.textContent=t;b.title=titel;b.setAttribute('aria-label',titel);b.disabled=!!aus;b.onclick=f;return b};
+const absenden=(wohin,body)=>fetch(wohin,{method:'POST',headers:{'X-Senderliste':'1'},body}).then(r=>{if(!r.ok)throw Error('');return r});
+const bildLaden=blob=>new Promise((ja,nein)=>{const i=new Image,u=URL.createObjectURL(blob);i.onload=()=>ja(i);i.onerror=()=>{URL.revokeObjectURL(u);nein(Error('kein Bild'))};i.src=u});
+const flaeche=farbe=>{const c=document.createElement('canvas');c.width=c.height=150;const x=c.getContext('2d',{alpha:false});x.fillStyle=farbe;x.fillRect(0,0,150,150);return[c,x]};
+function einpassen(i){const b=i.naturalWidth||150,h=i.naturalHeight||150,f=Math.min(150/b,150/h),[c,x]=flaeche('#fff');x.imageSmoothingQuality='high';x.drawImage(i,(150-b*f)/2,(150-h*f)/2,b*f,h*f);return[c,x]}
+async function bildAblegen(id,[c,x]){
+  const alsPng=()=>new Promise(j=>c.toBlob(j,'image/png'));let p=await alsPng();
+  for(const m of[0xf8,0xf0,0xe0,0xc0]){if(p.size<=40000)break;const d=x.getImageData(0,0,150,150);for(let i=0;i<d.data.length;i++)if(i%4<3)d.data[i]&=m;x.putImageData(d,0,0);p=await alsPng()}
+  return[p,+await(await absenden('/bild/'+id,p)).text()]}
+=== FUSS_HTML
+<footer><div id="lz" hidden><button id="ls" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 9a4 4 0 0 1 0 6M19 6a8.5 8.5 0 0 1 0 12"/><path d="M17 9.5l5 5M22 9.5l-5 5"/></svg></button><button id="lm" aria-label="Leiser">−</button><span id="lw" role="status" title="Lautstärke"></span><button id="lp" aria-label="Lauter">+</button><button id="kb" aria-label="Klang und Schlummertimer" title="Klang und Schlummertimer" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21v-6M5 11V3M12 21v-9M12 8V3M19 21v-4M19 13V3M2.5 15h5M9.5 8h5M16.5 17h5"/></svg></button><button id="la"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v9M7 6a8 8 0 1 0 10 0"/></svg><span></span></button></div><div id="vz" hidden><span id="vo"></span><input id="vr" type="range" min="0" max="1000" aria-label="Stelle"><span id="vd"></span></div><div id="ft"><img id="fb" alt="" hidden><span id="t" role="status">Frage das Radio …</span><button id="zurueck" aria-label="Voriges Lied" title="Voriges Lied" hidden>⏮</button><button id="stopp" hidden>⏸</button><button id="weiter" aria-label="Nächstes Lied" title="Nächstes Lied" hidden>⏭</button></div></footer>
+=== LAUT_CSS
+#ko{display:flex;align-items:center;position:sticky;top:0;z-index:1;margin:-16px -16px 10px;padding:8px 16px;background:var(--g);border-bottom:1px solid var(--r)}#ko #marke{margin:0}#ko #marke a{gap:8px}#ko #marke img{width:56px;height:56px}#ko small{font-size:clamp(.6rem,2.9vw,.8rem)}#ko #marke{flex:1;min-width:0}#hb,#ib{flex:none;padding:10px;border-radius:8px;color:var(--a);line-height:0}#ib{margin-right:-10px}#hb svg,#ib svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+:where(.guss),:where(.guss) *{box-sizing:border-box}.guss [hidden]{display:none!important}:where(.guss){margin:0;background:var(--g);color:var(--t);font:16px/1.4 system-ui,sans-serif}:where(.guss) main{max-width:640px;margin:0 auto;padding:16px 16px 200px}:where(.guss) h1{font-size:1.4rem;margin:.2em 0;overflow-wrap:anywhere}:where(.guss) h2{font-size:1.1rem;margin:0}:where(.guss) a{color:var(--a)}
+.k{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:42px;margin:14px 0 6px;scroll-margin-top:84px}.hin{color:var(--l);margin:.6em 0}.hin:empty{display:none}:where(.guss) :is(button,input){font:inherit;color:inherit;border:1px solid var(--r);border-radius:8px;background:var(--k);min-height:42px;padding:0 12px}:where(.guss) button{cursor:pointer}:where(.guss) button:disabled{opacity:.45;cursor:default}.guss .w{background:var(--a);border-color:var(--a);color:var(--g)}
+:where(.guss) form{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 10px}:where(.guss) form input{flex:1;min-width:150px}:where(.guss) ul{list-style:none;margin:0;padding:0;background:var(--k);border:1px solid var(--r);border-radius:10px}:where(.guss) li{display:flex;align-items:center}:where(.guss) li+li{border-top:1px solid var(--r)}
+.guss li .p{flex:1;min-width:0;display:flex;align-items:center;gap:10px;border:0;border-radius:9px;background:none;min-height:48px;padding:5px 12px;text-align:left}.guss li>button:not(.p):not(.s){min-height:38px;padding:0 8px;margin-right:5px}.guss .n{flex:1;min-width:0;overflow-wrap:anywhere}.guss small{display:block;color:var(--l)}.guss .b{width:36px;height:36px;flex:none;border-radius:6px;background:var(--r);object-fit:cover}.guss .o{background:none;text-align:center;line-height:36px;font-size:1.2rem}.ab{color:var(--l);font-size:1.3rem;line-height:1}.guss .an{color:var(--a);font-weight:600}.guss .mehr{width:100%;margin-top:10px}
+.nr{display:inline-block;min-width:1.9em;color:var(--l);font-weight:400;font-variant-numeric:tabular-nums}li button.s{flex:none;border:0;background:none;font-size:1.3rem;min-height:48px;padding:0 14px;color:var(--l)}li button.s.da{color:var(--a)}dialog{border:1px solid var(--r);border-radius:12px;background:var(--g);color:var(--t);width:min(92vw,420px);padding:16px}dialog::backdrop{background:#0008}dialog p{margin:0 0 10px;font-weight:600;overflow-wrap:anywhere}dialog ol{list-style:none;margin:0 0 12px;padding:0;background:var(--k);border:1px solid var(--r);border-radius:10px}dialog li{display:block;padding:0}dialog li+li{border-top:1px solid var(--r)}dialog li button{display:block;width:100%;border:0;background:none;min-height:44px;padding:0 12px;text-align:left;border-radius:9px}.frei{color:var(--l)}dialog .hin{color:var(--l);margin:0 0 12px}dialog .hin:empty{display:none}dialog p{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 8px}dialog p small{font-weight:400}dialog .an{color:var(--a);font-weight:600}dialog li .an::after{content:"✓";float:right}.sz{display:flex;gap:6px;margin:0 0 14px}.sz button{flex:1;min-width:0;min-height:44px;padding:0}.sz .an{border-color:var(--a)}
+footer{position:fixed;bottom:0;left:0;right:0;background:var(--k);border-top:1px solid var(--r)}footer div{max-width:640px;margin:0 auto;padding:10px 16px;display:flex;align-items:center;gap:8px}footer button:disabled{opacity:.45;cursor:default}#lz:not(.aus),#vz{padding-bottom:0}#ft{min-height:62px}#fb{width:48px;height:48px;border-radius:6px;flex:none;object-fit:contain}#t{flex:1;min-width:0;overflow-wrap:anywhere;max-height:5.6em;overflow:hidden}#t small{display:block;color:var(--l)}#vz span{font-size:.85rem;color:var(--l);font-variant-numeric:tabular-nums}#vz input{flex:1;min-width:0;min-height:0;padding:0;accent-color:var(--a)}#lz button{width:46px;padding:0;font-size:1.2rem;touch-action:manipulation;user-select:none;-webkit-user-select:none}#lz #ls{width:36px;margin-left:-8px;border-color:transparent;background:none;color:var(--l);opacity:1}#ls path:nth-child(3),.stumm #ls path:nth-child(2){display:none}.stumm #ls path:nth-child(3){display:inline}#lz.stumm #ls{color:var(--a)}.stumm #lw{opacity:.45}#la{margin-left:auto}#lz.aus>:not(#la){display:none}#lz.aus #la{width:100%;font-size:1rem}#lz svg{width:20px;height:20px;vertical-align:-4px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}#lw{min-width:3ch;text-align:center;font-variant-numeric:tabular-nums}
+=== LAUT_JS
+if(parent!==window)document.addEventListener('click',ev=>{if(ev.target.closest('a[href="/geraet"]')){ev.preventDefault();parent.geraet()}});  // liegt über der Seite „Dieses Gerät“
+$('hb').hidden=location.pathname==='/';
+// Balken zum Spulen: ort und dauer in Sekunden. Zwischen zwei Abfragen zählt die Seite selbst weiter
+let spult=false,spulZeit=0,ort0=0,seit0=0,dauer0=0,laeuft0=false;
+const zeitText=s=>{s=Math.floor(s);const m=Math.floor(s/60)%60;return(s>=3600?Math.floor(s/3600)+':'+String(m).padStart(2,'0'):m)+':'+String(s%60).padStart(2,'0')};
+function verlauf(ort,dauer,an){if(Date.now()-spulZeit<4000)return;$('vz').hidden=!dauer;ort0=ort;dauer0=dauer;laeuft0=an;seit0=Date.now();verlaufMalen()}
+function verlaufMalen(){if(spult||!dauer0)return;const s=Math.min(dauer0,ort0+(laeuft0?(Date.now()-seit0)/1000:0));$('vr').value=s/dauer0*1000;$('vo').textContent=zeitText(s);$('vd').textContent=zeitText(dauer0)}
+setInterval(verlaufMalen,1000);
+$('vr').oninput=()=>{spult=true;$('vo').textContent=zeitText($('vr').value/1000*dauer0)};
+$('vr').onchange=()=>{const w=+$('vr').value;spult=false;spulZeit=seit0=Date.now();ort0=w/1000*dauer0;verlaufMalen();befehl((lage.woher==='/podcast'?'vor ':'spule ')+w).catch(()=>spulZeit=0)};
+let lautZeit=0,lautLaeuft=false,lautZiel=null,lautWert=0,lautMax=0;
+let radioAn=false,schaltZeit=0;
+function lautZeigen(an,w,n){if(Date.now()-schaltZeit<4000)return;schalter(an);$('lz').hidden=an!=='0'&&an!=='1';if(an!=='1'||w===''||!(n>1)||Date.now()-lautZeit<3000||lautLaeuft)return;lautMax=n-1;$('lw').textContent=lautWert=+w}
+let stumm=false;  // leer = dieses Radio kann es nicht
+function stummZeigen(s){stumm=s==='1';$('lz').classList.toggle('stumm',stumm);$('ls').disabled=s==='';const t=s===''?_('Lautstärke'):_(stumm?'Ton einschalten':'Stummschalten');$('ls').title=t;$('ls').setAttribute('aria-label',t)}
+$('ls').onclick=()=>{const s=stumm?'0':'1';lautZeit=Date.now();stummZeigen(s);befehl('stumm '+s).catch(()=>{lautZeit=0;radio()})};
+function schalter(an){radioAn=an==='1';$('lz').classList.toggle('aus',!radioAn);$('la').lastChild.textContent=radioAn?'':' '+_('Radio einschalten');$('la').setAttribute('aria-label',_(radioAn?'Radio ausschalten':'Radio einschalten'))}
+$('la').onclick=async()=>{const an=!radioAn;schaltZeit=Date.now();schalter(an?'1':'0');try{await fetch('/nas',{method:'POST',headers:{'X-Senderliste':'1'},body:an?'an':'aus'})}catch(e){schaltZeit=0}};
+// Fenster mit dem, was das Radio bei Klang und Schlummertimer hergibt
+$('kb').onclick=async()=>{
+  const d=bau('dialog',''),h=bau('div',_('Lade …')),f=bau('div','','hin'),rest=bau('small',''),aus=taste(_('Aus'),_('Aus'),()=>schlummer(0));let ende=0;
+  const los=(t,gut)=>befehl(t).then(()=>{f.textContent='';gut()}).catch(()=>f.textContent=_('Das geht gerade nicht.'));
+  const malen=()=>{const s=(ende-Date.now())/1000;rest.textContent=s>0?_('Noch {} min',Math.ceil(s/60)):'';aus.classList.toggle('an',s<=0)},uhr=setInterval(malen,5000);
+  const schlummer=n=>los('schlummer '+n,()=>{ende=n?Date.now()+n*6e4:0;malen()}),zu=()=>{clearInterval(uhr);d.remove()};
+  h.className='hin';d.append(h,f,taste(_('Fertig'),_('Fertig'),zu));d.onclose=zu;document.body.append(d);d.showModal();
+  try{const r=await fetch('/klang');if(!r.ok)throw Error('');const[z,...p]=(await r.text()).split('\n'),[wahl,zeit]=z.split('\t'),u=document.createElement('ol');
+    h.className=h.textContent='';
+    for(const[nr,name]of p.filter(Boolean).map(x=>x.split('\t'))){const l=document.createElement('li'),b=taste(name,name,()=>los('klang '+nr,()=>u.querySelectorAll('button').forEach(x=>x.classList.toggle('an',x===b))));b.classList.toggle('an',nr===wahl);l.append(b);u.append(l)}
+    if(u.children.length)h.append(bau('p',_('Klang')),u);
+    if(zeit){const t=bau('p',_('Schlummertimer in Minuten')),s=bau('div','','sz');t.append(rest);s.append(aus,...[15,30,45,60].map(n=>taste(n,_('{} min',n),()=>schlummer(n))));h.append(t,s);ende=+zeit?Date.now()+zeit*1e3:0;malen()}
+  }catch(e){h.textContent='';f.textContent=_('Das geht gerade nicht.')}};
+async function laut(w){  // immer nur eine Änderung unterwegs, danach gilt der neueste Wert
+  w=Math.max(0,Math.min(lautMax,w));if(w===lautWert)return;lautZeit=Date.now();$('lw').textContent=lautWert=w;if(stumm)stummZeigen('0');lautZiel=w;if(lautLaeuft)return;lautLaeuft=true;
+  while(lautZiel!==null){const z=lautZiel;lautZiel=null;try{await fetch('/nas',{method:'POST',headers:{'X-Senderliste':'1'},body:'laut '+z})}catch(e){}}
+  lautLaeuft=false;lautZeit=Date.now()}
+// Gedrückt halten läuft weiter: nach 0,4 s alle 0,15 s ein Schritt. Die Tastatur löst nur onclick aus (detail 0)
+function halten(e,tun){let uhr;const schluss=()=>clearTimeout(uhr),schritt=ms=>{if(e.disabled)return;tun();uhr=setTimeout(schritt,ms,150)};
+  e.onpointerdown=ev=>{if(ev.button)return;e.setPointerCapture(ev.pointerId);schluss();schritt(400)};e.onlostpointercapture=schluss;  // auch wenn die Zeile dabei verrutscht
+  e.oncontextmenu=ev=>ev.preventDefault();e.onclick=ev=>{if(!ev.detail)tun()}}
+halten($('lm'),()=>laut(lautWert-1));halten($('lp'),()=>laut(lautWert+1));

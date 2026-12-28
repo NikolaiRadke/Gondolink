@@ -1,0 +1,19 @@
+# Normalize source files across platforms.
+* text=auto eol=lf
+
+# Images must remain byte-identical.
+*.png binary
+*.jpg binary
+*.bin binary
+
+# Generated from Gondolink/web by bauen.py
+Gondolink/bild.h linguist-generated=true
+Gondolink/einrichten.h linguist-generated=true
+Gondolink/gemeinsam.h linguist-generated=true
+Gondolink/geraet.h linguist-generated=true
+Gondolink/musik.h linguist-generated=true
+Gondolink/podcast.h linguist-generated=true
+Gondolink/quelle.h linguist-generated=true
+Gondolink/seite.h linguist-generated=true
+Gondolink/start.h linguist-generated=true
+Gondolink/ueber.h linguist-generated=true

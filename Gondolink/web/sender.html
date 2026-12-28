@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gondolink</title>@@ICON@@@@STIL@@
+<style>#l:not(.e) li button:not(.p):not(.s),#l.e .s{display:none}</style></head><body class="guss"><main>@@KOPF@@
+<h1>Internetradio</h1><div id="m" class="hin" role="status">Lade …</div>
+<section id="fv" hidden><div class="k"><h2>Favoriten</h2></div><ul id="fl"></ul></section>
+<div class="k"><h2>Meine Sender</h2><button id="ed" aria-pressed="false">Bearbeiten</button></div><ul id="l"></ul>
+<div class="k" id="ak"><h2>Alle Sender</h2></div><form id="s"><input id="q" type="search" placeholder="Sender suchen" aria-label="Sender suchen" title="Name, leer = beliebte aus deinem Land"><button class="w">Suchen</button></form>
+<p id="ah" class="hin" hidden></p><ul id="al" hidden></ul><button id="am" class="mehr" hidden>Mehr anzeigen</button><ul id="e" hidden></ul>
+<div class="k"><h2>Eigene Adresse</h2></div><form id="f"><input id="fn" placeholder="Name" aria-label="Name" required maxlength="60"><input id="fu" type="url" placeholder="http://…" aria-label="Adresse" required pattern="https?://.+"><button>Hinzufügen</button></form>
+</main>@@FUSS_HTML@@<script src="/gemeinsam.js?@@STAND@@"></script><script>
+uebersetzen(@@WORTE@@);
+const ton=new Audio();let liste=[],laeuft='',beschaeftigt=false;
+const melde=t=>$('m').textContent=t;
+const zeile=(name,klein,...k)=>{const l=bau('li',''),n=bau('span',name,'n');n.append(bau('small',klein));n.style.padding='5px 12px';l.append(n,...k);return l};
+const lesen=t=>liste=t.split('\n').filter(Boolean).map(z=>{const [id,name,url,bild]=z.split('\t');return{id,name,url,bild:+bild||0}});
+const sauber=t=>t.replace(/[\x00-\x1f]+/g,' ').trim();
+const eigen=s=>/:8000\/(nas|podcast)\.mp3$/.test(s.url);  // legt der ESP32 selbst an, das Radio merkt sich ihre Kennung
+async function speichern(neu,text){
+  if(beschaeftigt)return;beschaeftigt=true;melde(_('Speichere …'));
+  try{const r=await fetch('/sender',{method:'POST',headers:{'X-Senderliste':'1'},body:neu.map(s=>[s.id,s.name,s.url].join('\t')).join('\n')});
+    if(!r.ok)throw Error(await r.text());lesen(await r.text());melde(text);bilder()}
+  catch(e){melde(_('Nicht gespeichert: {}',__(e.message)))}
+  beschaeftigt=false;zeigen()}
+function zeigen(){
+  $('l').replaceChildren(...liste.map((s,i)=>{const b=bau('img','','b');b.alt='';if(klein[s.id])b.src=klein[s.id];
+    return senderReihe(ir,s.name,'sender '+s.id,eigen(s)?null:plaetze,favoriten,{bild:b},
+    taste('🖼',_('Eigenes Bild wählen: {}',s.name),()=>{const d=document.createElement('input');d.type='file';d.accept='image/*';d.onchange=()=>eigenes(s,d.files[0]);d.click()}),
+    taste('↑',_('Nach oben: {}',s.name),()=>{const n=[...liste];n.splice(i-1,0,n.splice(i,1)[0]);speichern(n,_('Verschoben.'))},!i),
+    taste('✎',_('Umbenennen: {}',s.name),()=>{const t=sauber(prompt(_('Name'),s.name)||'').slice(0,60);if(t&&t!==s.name)speichern(liste.map(x=>x===s?{...s,name:t}:x),_('Umbenannt.'))}),
+    taste('✕',_('Löschen: {}',s.name),()=>{if(confirm(_('{} löschen?',s.name))){delete klein[s.id];delete fertig[s.id];speichern(liste.filter(x=>x!==s),_('Gelöscht.'))}},eigen(s)))}));laufendes();
+  if(!liste.length)$('l').append(zeile(_('Noch keine Sender'),''));
+  document.querySelectorAll('[data-u]').forEach(b=>{const da=liste.some(s=>s.url===b.dataset.u);b.disabled=da;b.textContent=_(da?'Dabei':'Hinzufügen')})}
+// Am Radio spielen
+let ir=null,frisch=false;
+// Favoriten des Radios: gemerkt vom letzten Mal, frisch, sobald es auf Internetradio steht
+let plaetze=null;const favoriten=f=>{plaetze=f;favoritenZeigen(f,ir);zeigen();alle.zeigen()};
+const alle=menue(()=>quellen.find(istIR),()=>plaetze||[],f=>favoriten(f));
+beiLage=async z=>{alle.lage();
+  if(ir===null){ir=quellen.find(istIR)?.k??null;if(ir!==null){zeigen();gemerkt('f',ir).then(f=>f.length&&!plaetze&&favoriten(f)).catch(()=>{})}}
+  if(!z.an1||z.k!==ir)frisch=false;else if(!frisch){frisch=true;try{favoriten(await listeLesen('f',ir))}catch(e){frisch=false}}};
+bearbeiten();
+// Bilder: Logo suchen, auf 150 x 150 bringen und beim ESP32 ablegen, eins nach dem anderen
+const klein={},logos={},fertig={};let malt=false;
+function schild(name){const[c,x]=flaeche('#1c3a64');x.fillStyle='#fff';x.textAlign='center';x.textBaseline='middle';
+  const w=name.split(/\s+/).slice(0,4);let g=44;const setzen=()=>x.font='bold '+g+'px sans-serif';setzen();
+  while(g>12&&(w.some(t=>x.measureText(t).width>136)||w.length*g*1.15>140)){g-=2;setzen()}
+  w.forEach((t,i)=>x.fillText(t,75,75+(i-(w.length-1)/2)*g*1.15,140));return[c,x]}
+async function ablegen(s,[c,x]){
+  const[p,n]=await bildAblegen(s.id,[c,x]);klein[s.id]=URL.createObjectURL(p);const e=liste.find(e=>e.id===s.id);if(e)e.bild=n;zeigen()}
+async function logoAdressen(s){
+  if(/\/ma\.mp3$/.test(s.url))return['https://raw.githubusercontent.com/music-assistant/server/HEAD/music_assistant/logo.png'];
+  if(logos[s.url])return[logos[s.url]];
+  if(!/^https?:\/\/(?!\d+\.\d+\.\d+\.\d+)[^/:]+\.[a-z]{2,}(?=[:/]|$)/i.test(s.url)||/\.(local|lan|box|home)(?=[:/]|$)/i.test(s.url))return[];
+  const t=[...await fragen('byurl',new URLSearchParams({url:s.url})),...await fragen('search',new URLSearchParams({name:s.name,hidebroken:'true',order:'clickcount',reverse:'true',limit:'5'}))];
+  return[...new Set(t.map(e=>e.favicon).filter(a=>/^https?:/.test(a)))].slice(0,4)}
+async function bilder(){
+  if(malt)return;malt=true;
+  for(let s;s=liste.find(s=>!klein[s.id]&&!fertig[s.id]);){fertig[s.id]=1;
+    if(!s.bild&&eigen(s)){klein[s.id]=/nas/.test(s.url)?'/nas.png':'/gondolink.png';zeigen();continue}
+    try{if(s.bild){klein[s.id]=URL.createObjectURL(await(await fetch('/bild/'+s.id+'-'+s.bild+'.png')).blob());zeigen();continue}
+      let i=null;for(const a of await logoAdressen(s).catch(()=>[]))try{const k=await bildLaden(await(await absenden('/holen',a)).blob());if(!k.naturalWidth||k.naturalWidth>=48){i=k;break}}catch(e){}
+      await ablegen(s,i?einpassen(i):schild(s.name))}catch(e){melde(_('Bild für {} nicht gespeichert.',s.name))}}
+  malt=false}
+async function eigenes(s,datei){if(!datei)return;try{await ablegen(s,einpassen(await bildLaden(datei)));melde(_('Bild gespeichert.'))}catch(e){melde(_('Dieses Bild geht nicht.'))}}
+function dazu(name,url){if(liste.length>=100)return melde(_('Mehr als 100 Sender gehen nicht.'));
+  speichern([...liste,{id:0,name:sauber(name).slice(0,60),url}],_('{} ist jetzt in der Liste. Öffne die Liste am Radio neu.',sauber(name)))}
+async function fragen(art,p){
+  for(const h of ['de1','fi1','all'])try{
+    const r=await fetch('https://'+h+'.api.radio-browser.info/json/stations/'+art+'?'+p,{signal:AbortSignal.timeout(8000)});if(r.ok)return await r.json()}catch(e){}
+  throw Error('Radio-Browser ist gerade nicht erreichbar.')}
+function suchen(q){
+  const p=new URLSearchParams({codec:'MP3',hidebroken:'true',order:'clickcount',reverse:'true',limit:'60'});q?p.set('name',q):p.set('countrycode',LAND);
+  return fragen('search',p)}
+$('s').onsubmit=async ev=>{ev.preventDefault();melde(_('Suche …'));
+  try{const da=new Set,t=(await suchen($('q').value.trim())).filter(s=>/^MP3$/.test(s.codec)&&!s.hls).map(s=>({...s,u:/\.(m3u8?|pls)(\?|$)/i.test(s.url)?s.url_resolved:s.url}))
+      .filter(s=>/^https?:/.test(s.u)&&s.u.length<400&&sauber(s.name)&&!da.has(s.u)&&da.add(s.u)).slice(0,40);
+    alle.suche(!!t.length);$('e').replaceChildren(zurueckReihe(_('Alle Sender'),()=>alle.suche(false)),...t.map(s=>{
+      const h=taste('▶',_('Anhören: {}',s.name),()=>{const an=laeuft!==s.u;ton.pause();document.querySelectorAll('.h').forEach(b=>b.textContent='▶');laeuft='';
+        if(an){laeuft=s.u;h.textContent='■';ton.src=s.u;ton.play().catch(()=>{if(laeuft===s.u){laeuft='';h.textContent='▶';melde(_('Lässt sich hier nicht anhören.'))}})}});h.className='h';
+      const b=taste('',_('Hinzufügen: {}',s.name),()=>{if(s.favicon)logos[s.u]=s.favicon;dazu(s.name,s.u)});b.dataset.u=s.u;
+      return zeile(sauber(s.name),[s.countrycode,s.codec,s.bitrate?s.bitrate+' kbit/s':''].filter(Boolean).join(' · '),h,b)}));
+    melde(t.length?_('{} Sender gefunden.',t.length):_('Nichts gefunden.'));zeigen()}
+  catch(e){melde(__(e.message))}};
+$('f').onsubmit=ev=>{ev.preventDefault();dazu($('fn').value,$('fu').value.trim());ev.target.reset()};
+fetch('/sender').then(r=>r.text()).then(t=>{lesen(t);melde('');zeigen();bilder()}).catch(()=>melde(_('Der ESP32 antwortet nicht.')));
+</script></body></html>

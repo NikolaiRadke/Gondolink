@@ -1,0 +1,25 @@
+# Arduino build outputs
+/build/
+/Gondolink/build/
+*.elf
+*.map
+
+# Signing keys never belong here
+*.jks
+*.keystore
+
+# Python development files
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Editor and operating-system files
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+*.log

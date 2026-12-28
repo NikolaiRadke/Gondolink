@@ -1,0 +1,224 @@
+# Wörterbuch: Deutsch | Englisch | Spanisch | Französisch | Italienisch. {} steht für einen Wert.
+# Eine Seite bekommt nur die Zeilen, deren deutscher Text in ihr vorkommt, dazu die Abschnitte, die in bauen.py bei ihr stehen. Der Abschnitt „radio“ gilt für alle.
+[]
+Start | Home | Inicio | Accueil | Home
+Internetradio | Internet radio | Radio por Internet | Radio Internet | Radio Internet
+Dieses Gerät | This device | Este dispositivo | Cet appareil | Questo dispositivo
+Über Gondolink | About Gondolink | Acerca de Gondolink | À propos de Gondolink | Informazioni su Gondolink
+Gondolink bringt Internetsender, Musik vom NAS und Musik von deinem Handy oder Rechner auf Radios mit dem Frontier-Chip Venice X, mit Titel und Bild. Dafür genügt ein ESP32 im Heimnetz. | Gondolink brings internet stations, music from your NAS and music from your phone or computer to radios with the Frontier chip Venice X, with title and picture. All it takes is an ESP32 in your home network. | Gondolink lleva emisoras de internet, música del NAS y música de tu móvil u ordenador a radios con el chip Venice X de Frontier, con título e imagen. Solo hace falta un ESP32 en la red de casa. | Gondolink apporte les stations Internet, la musique du NAS et celle de votre téléphone ou ordinateur aux radios équipées de la puce Venice X de Frontier, avec titre et image. Il suffit d'un ESP32 dans le réseau domestique. | Gondolink porta stazioni Internet, musica dal NAS e musica dal tuo telefono o computer sulle radio con il chip Venice X di Frontier, con titolo e immagine. Basta un ESP32 nella rete di casa.
+Webseite | Website | Sitio web | Site web | Sito web
+Projekt auf GitHub | Project on GitHub | Proyecto en GitHub | Projet sur GitHub | Progetto su GitHub
+Sprache | Language | Idioma | Langue | Lingua
+Leiser | Quieter | Bajar volumen | Moins fort | Abbassa
+Lauter | Louder | Subir volumen | Plus fort | Alza
+Klang und Schlummertimer | Sound and sleep timer | Sonido y temporizador | Son et minuterie | Suono e timer
+Klang | Sound | Sonido | Son | Suono
+Schlummertimer in Minuten | Sleep timer in minutes | Temporizador en minutos | Minuterie en minutes | Timer in minuti
+Noch {} min | {} min left | Quedan {} min | Encore {} min | Ancora {} min
+Aus | Off | No | Non | No
+Lautstärke | Volume | Volumen | Volume | Volume
+Suchlauf | Scan | Búsqueda | Recherche | Ricerca
+Suchlauf abwärts | Scan down | Buscar hacia abajo | Recherche vers le bas | Ricerca indietro
+Suchlauf aufwärts | Scan up | Buscar hacia arriba | Recherche vers le haut | Ricerca avanti
+Frequenz tiefer | Lower frequency | Frecuencia más baja | Fréquence plus basse | Frequenza più bassa
+Frequenz höher | Higher frequency | Frecuencia más alta | Fréquence plus haute | Frequenza più alta
+Stummschalten | Mute | Silenciar | Couper le son | Disattiva audio
+Ton einschalten | Unmute | Activar sonido | Rétablir le son | Riattiva audio
+Radio einschalten | Turn radio on | Encender la radio | Allumer la radio | Accendi la radio
+Radio ausschalten | Turn radio off | Apagar la radio | Éteindre la radio | Spegni la radio
+Welche PIN hat das Radio? Sie steht in den Netzwerkeinstellungen des Radios. | What is the radio's PIN? You can find it in the radio's network settings. | ¿Cuál es el PIN de la radio? Lo encontrarás en los ajustes de red de la radio. | Quel est le code PIN de la radio ? Il se trouve dans les paramètres réseau de la radio. | Qual è il PIN della radio? Lo trovi nelle impostazioni di rete della radio.
+Der ESP32 antwortet nicht. | The ESP32 is not responding. | El ESP32 no responde. | L'ESP32 ne répond pas. | L'ESP32 non risponde.
+Frage das Radio … | Asking the radio … | Consultando la radio … | Interrogation de la radio … | Contatto la radio …
+Quelle | Source | Fuente | Source | Sorgente
+Infos | Info | Información | Infos | Informazioni
+Technischer Zustand | Technical status | Estado técnico | État technique | Stato tecnico
+Das Radio ist aus. | The radio is off. | La radio está apagada. | La radio est éteinte. | La radio è spenta.
+Das Radio ist an. | The radio is on. | La radio está encendida. | La radio est allumée. | La radio è accesa.
+{} Tage {} h | {} days {} h | {} días {} h | {} jours {} h | {} giorni {} h
+Adresse | Address | Dirección | Adresse | Indirizzo
+WLAN-Empfang | Wi-Fi signal | Señal wifi | Signal Wi-Fi | Segnale Wi-Fi
+Software | Software | Software | Logiciel | Software
+sehr gut | very good | muy buena | très bon | ottimo
+gut | good | buena | bon | buono
+mäßig | fair | regular | moyen | discreto
+schwach | weak | débil | faible | debole
+Läuft seit | Running for | En marcha desde hace | En marche depuis | Attivo da
+Sender in der Liste | Stations in the list | Emisoras en la lista | Stations dans la liste | Stazioni nell'elenco
+Lade … | Loading … | Cargando … | Chargement … | Carico …
+Podcasts | Podcasts | Podcasts | Podcasts | Podcast
+Meine Podcasts | My podcasts | Mis podcasts | Mes podcasts | I miei podcast
+Name oder Thema, leer = Vorschläge | Name or topic, empty = suggestions | Nombre o tema, vacío = sugerencias | Nom ou thème, vide = suggestions | Nome o argomento, vuoto = suggerimenti
+Alle Podcasts | All podcasts | Todos los podcasts | Tous les podcasts | Tutti i podcast
+Zurück | Back | Atrás | Retour | Indietro
+Öffnen: {} | Open: {} | Abrir: {} | Ouvrir : {} | Apri: {}
+Ordner öffnen | Open folders | Abrir carpetas | Ouvrir les dossiers | Apri le cartelle
+Mehr anzeigen | Show more | Mostrar más | Afficher plus | Mostra altro
+Hier ist nichts. | There is nothing here. | Aquí no hay nada. | Il n'y a rien ici. | Qui non c'è nulla.
+Die Ordner zeigt das Radio nur, während {} läuft. Die Suche geht immer. | The radio only shows the folders while {} is playing. Searching always works. | La radio solo muestra las carpetas mientras suena {}. La búsqueda siempre funciona. | La radio n'affiche les dossiers que pendant l'écoute de {}. La recherche fonctionne toujours. | La radio mostra le cartelle solo mentre è attivo {}. La ricerca funziona sempre.
+Podcasts suchen | Search podcasts | Buscar podcasts | Rechercher des podcasts | Cerca podcast
+Die Suche nutzt | The search uses | La búsqueda usa | La recherche utilise | La ricerca usa
+← Alle Podcasts | ← All podcasts | ← Todos los podcasts | ← Tous les podcasts | ← Tutti i podcast
+Ältere Folgen | Older episodes | Episodios anteriores | Épisodes plus anciens | Episodi precedenti
+Folgen: {} | Episodes: {} | Episodios: {} | Épisodes : {} | Episodi: {}
+Noch keine Podcasts. Such dir unten welche aus. | No podcasts yet. Find some below. | Aún no hay podcasts. Busca algunos abajo. | Pas encore de podcasts. Cherchez-en ci-dessous. | Ancora nessun podcast. Cercane qui sotto.
+Mehr als 100 Podcasts gehen nicht. | No more than 100 podcasts are possible. | No se admiten más de 100 podcasts. | Pas plus de 100 podcasts possibles. | Non sono possibili più di 100 podcast.
+Das Podcast-Verzeichnis ist gerade nicht erreichbar. | The podcast directory cannot be reached right now. | El directorio de podcasts no está disponible ahora. | L'annuaire de podcasts est injoignable pour le moment. | L'elenco dei podcast non è raggiungibile al momento.
+Schon dabei | Added | Añadido | Ajouté | Aggiunto
+{} min | {} min | {} min | {} min | {} min
+Meine Sender | My stations | Mis emisoras | Mes stations | Le mie stazioni
+Favoriten | Favourites | Favoritos | Favoris | Preferiti
+Alle Sender | All stations | Todas las emisoras | Toutes les stations | Tutte le stazioni
+Titel, Laufzeit und Anzahl der Lieder gibt das Radio hier nicht aus. | The radio does not provide titles, playing time or number of tracks here. | La radio no facilita aquí títulos, duración ni número de canciones. | La radio n'indique ici ni les titres, ni la durée, ni le nombre de morceaux. | Qui la radio non fornisce titoli, durata né numero di brani.
+{} startet … | Starting {} … | Iniciando {} … | Démarrage de {} … | Avvio di {} …
+Auf einen Platz am Radio legen: {} | Save to a preset on the radio: {} | Guardar en una memoria de la radio: {} | Enregistrer sur une présélection de la radio : {} | Salva su una memoria della radio: {}
+Auf welchen Platz soll {}? | Which preset should {} go on? | ¿En qué memoria guardar {}? | Sur quelle présélection enregistrer {} ? | Su quale memoria salvare {}?
+Platz {} | Preset {} | Memoria {} | Présélection {} | Memoria {}
+frei | empty | libre | libre | libera
+Abbrechen | Cancel | Cancelar | Annuler | Annulla
+Speichere {} auf Platz {} … | Saving {} to preset {} … | Guardando {} en la memoria {} … | Enregistrement de {} sur la présélection {} … | Salvataggio di {} nella memoria {} …
+☆ Laufenden Sender speichern | ☆ Save current station | ☆ Guardar la emisora actual | ☆ Enregistrer la station en cours | ☆ Salva la stazione in onda
+Sender einlesen | Read stations | Leer emisoras | Lire les stations | Leggi le stazioni
+Das Radio nennt seine Sender nur, während {} läuft. Einmal einlesen genügt, dann stehen sie immer hier. | The radio only lists its stations while {} is playing. Reading them once is enough, then they are always here. | La radio solo indica sus emisoras mientras suena {}. Basta con leerlas una vez, después estarán siempre aquí. | La radio n'indique ses stations que pendant l'écoute de {}. Il suffit de les lire une fois, elles restent ensuite ici. | La radio elenca le stazioni solo mentre è attivo {}. Basta leggerle una volta, poi restano sempre qui.
+Bearbeiten | Edit | Editar | Modifier | Modifica
+Fertig | Done | Listo | Terminé | Fatto
+Sender suchen | Find stations | Buscar emisoras | Rechercher des stations | Cerca stazioni
+Name, leer = beliebte aus deinem Land | Name, empty = popular in your country | Nombre, vacío = populares de tu país | Nom, vide = populaires dans votre pays | Nome, vuoto = popolari nel tuo Paese
+Suchen | Search | Buscar | Rechercher | Cerca
+Eigene Adresse | Your own address | Dirección propia | Votre propre adresse | Indirizzo personale
+Name | Name | Nombre | Nom | Nome
+Hinzufügen | Add | Añadir | Ajouter | Aggiungi
+Hinzufügen: {} | Add: {} | Añadir: {} | Ajouter : {} | Aggiungi: {}
+Anhalten | Stop | Detener | Arrêter | Ferma
+Abspielen | Play | Reproducir | Lire | Riproduci
+Pause | Pause | Pausa | Pause | Pausa
+Stelle | Position | Posición | Position | Posizione
+Angehalten | Stopped | Detenido | Arrêté | Fermato
+Speichere … | Saving … | Guardando … | Enregistrement … | Salvo …
+Nicht gespeichert: {} | Not saved: {} | No guardado: {} | Non enregistré : {} | Non salvato: {}
+Eigenes Bild wählen: {} | Choose your own picture: {} | Elegir imagen propia: {} | Choisir une image : {} | Scegli un'immagine: {}
+Nach oben: {} | Move up: {} | Subir: {} | Monter : {} | Sposta su: {}
+Verschoben. | Moved. | Movida. | Déplacée. | Spostata.
+Umbenennen: {} | Rename: {} | Cambiar nombre: {} | Renommer : {} | Rinomina: {}
+Umbenannt. | Renamed. | Nombre cambiado. | Renommée. | Rinominata.
+Löschen: {} | Delete: {} | Eliminar: {} | Supprimer : {} | Elimina: {}
+{} löschen? | Delete {}? | ¿Eliminar {}? | Supprimer {} ? | Eliminare {}?
+Gelöscht. | Deleted. | Eliminada. | Supprimée. | Eliminata.
+Am Radio spielen | Play on the radio | Reproducir en la radio | Jouer sur la radio | Riproduci sulla radio
+Noch keine Sender | No stations yet | Aún no hay emisoras | Pas encore de station | Ancora nessuna stazione
+Dabei | Added | Añadida | Ajoutée | Aggiunta
+Bild für {} nicht gespeichert. | Picture for {} not saved. | Imagen de {} no guardada. | Image de {} non enregistrée. | Immagine di {} non salvata.
+Bild gespeichert. | Picture saved. | Imagen guardada. | Image enregistrée. | Immagine salvata.
+Dieses Bild geht nicht. | This picture does not work. | Esta imagen no sirve. | Cette image ne convient pas. | Questa immagine non va bene.
+Mehr als 100 Sender gehen nicht. | No more than 100 stations are possible. | No se admiten más de 100 emisoras. | Pas plus de 100 stations possibles. | Non sono possibili più di 100 stazioni.
+{} ist jetzt in der Liste. Öffne die Liste am Radio neu. | {} is now in the list. Reopen the list on the radio. | {} ya está en la lista. Vuelve a abrir la lista en la radio. | {} est maintenant dans la liste. Rouvrez la liste sur la radio. | {} è ora nell'elenco. Riapri l'elenco sulla radio.
+Radio-Browser ist gerade nicht erreichbar. | Radio-Browser cannot be reached right now. | Radio-Browser no está disponible en este momento. | Radio-Browser est injoignable pour le moment. | Radio-Browser non è raggiungibile al momento.
+Suche … | Searching … | Buscando … | Recherche … | Cerco …
+Anhören: {} | Listen: {} | Escuchar: {} | Écouter : {} | Ascolta: {}
+Lässt sich hier nicht anhören. | Cannot be played here. | No se puede escuchar aquí. | Impossible à écouter ici. | Non si può ascoltare qui.
+{} Sender gefunden. | {} stations found. | {} emisoras encontradas. | {} stations trouvées. | {} stazioni trovate.
+Nichts gefunden. | Nothing found. | No se ha encontrado nada. | Aucun résultat. | Nessun risultato.
+Musik vom NAS | Music from NAS | Música del NAS | Musique du NAS | Musica dal NAS
+Mediaserver | Media server | Servidor multimedia | Serveur multimédia | Server multimediale
+Titel, Interpret oder Album | Title, artist or album | Título, artista o álbum | Titre, artiste ou album | Titolo, artista o album
+Suche | Search | Búsqueda | Recherche | Ricerca
+Ordner | Folder | Carpeta | Dossier | Cartella
+▶ Alles abspielen | ▶ Play all | ▶ Reproducir todo | ▶ Tout lire | ▶ Riproduci tutto
+Zufällige Reihenfolge | Shuffle | Orden aleatorio | Lecture aléatoire | Ordine casuale
+Liste leeren | Clear list | Vaciar lista | Vider la liste | Svuota elenco
+Aus der Liste nehmen: {} | Remove from list: {} | Quitar de la lista: {} | Retirer de la liste : {} | Togli dall'elenco: {}
+Voriges Lied | Previous song | Canción anterior | Titre précédent | Brano precedente
+Nächstes Lied | Next song | Canción siguiente | Titre suivant | Brano successivo
+Lied {} von {} | Song {} of {} | Canción {} de {} | Titre {} sur {} | Brano {} di {}
+Angehalten bei Lied {} von {} | Stopped at song {} of {} | Detenido en la canción {} de {} | Arrêté au titre {} sur {} | Fermo al brano {} di {}
+Das geht gerade nicht. | That is not possible right now. | Ahora mismo no es posible. | Impossible pour le moment. | Al momento non è possibile.
+{} Einträge | {} items | {} elementos | {} éléments | {} elementi
+nur MP3 möglich, nicht {} | MP3 only, not {} | solo MP3, no {} | MP3 uniquement, pas {} | solo MP3, non {}
+{} von {} | {} of {} | {} de {} | {} sur {} | {} di {}
+Der Mediaserver antwortet nicht. | The media server is not responding. | El servidor multimedia no responde. | Le serveur multimédia ne répond pas. | Il server multimediale non risponde.
+Sammle Lieder … {} | Collecting songs … {} | Reuniendo canciones … {} | Collecte des titres … {} | Raccolgo i brani … {}
+Hier ist kein MP3 dabei. | There is no MP3 here. | Aquí no hay ningún MP3. | Il n'y a pas de MP3 ici. | Qui non ci sono MP3.
+Schicke Lieder ans Radio: {} | Sending songs to the radio: {} | Enviando canciones a la radio: {} | Envoi des titres à la radio : {} | Invio brani alla radio: {}
+Das ging nicht: {} | That did not work: {} | No ha funcionado: {} | Échec : {} | Non ha funzionato: {}
+Suche: {} | Search: {} | Búsqueda: {} | Recherche : {} | Ricerca: {}
+Suche Mediaserver … | Looking for media servers … | Buscando servidores multimedia … | Recherche de serveurs multimédias … | Cerco server multimediali …
+Kein Mediaserver gefunden. Schalte ihn am NAS oder Router ein und lade die Seite neu. | No media server found. Turn it on in your NAS or router and reload the page. | No se ha encontrado ningún servidor multimedia. Actívalo en el NAS o el router y recarga la página. | Aucun serveur multimédia trouvé. Activez-le sur le NAS ou la box et rechargez la page. | Nessun server multimediale trovato. Attivalo sul NAS o sul router e ricarica la pagina.
+Musik von diesem Gerät | Music from this device | Música de este dispositivo | Musique de cet appareil | Musica da questo dispositivo
+Wähle MP3-Dateien aus, dann spielt sie das Radio. Lass diese Seite offen, solange die Musik läuft. | Choose MP3 files and the radio plays them. Keep this page open while the music is playing. | Elige archivos MP3 y la radio los reproduce. Deja esta página abierta mientras suene la música. | Choisissez des fichiers MP3 et la radio les joue. Laissez cette page ouverte pendant la lecture. | Scegli dei file MP3 e la radio li riproduce. Lascia aperta questa pagina finché suona la musica.
+Dateien auswählen | Choose files | Elegir archivos | Choisir des fichiers | Scegli file
+Ordner auswählen | Choose folder | Elegir carpeta | Choisir un dossier | Scegli cartella
+Da ist kein MP3 dabei. Andere Formate gehen leider nicht. | There is no MP3 among them. Sorry, other formats do not work. | No hay ningún MP3. Lo sentimos, otros formatos no funcionan. | Il n'y a pas de MP3. Les autres formats ne sont malheureusement pas pris en charge. | Non c'è nessun MP3. Purtroppo gli altri formati non funzionano.
+Lese Titel … {} von {} | Reading titles … {} of {} | Leyendo títulos … {} de {} | Lecture des titres … {} sur {} | Leggo i titoli … {} di {}
+Lieder: {} | Songs: {} | Canciones: {} | Titres : {} | Brani: {}
+Schon in der Liste. | Already in the list. | Ya está en la lista. | Déjà dans la liste. | Già nell'elenco.
+▶ Abspielen | ▶ Play | ▶ Reproducir | ▶ Lire | ▶ Riproduci
+Meine Liste | My list | Mi lista | Ma liste | Il mio elenco
+In meine Liste: {} | Add to my list: {} | A mi lista: {} | Ajouter à ma liste : {} | Aggiungi al mio elenco: {}
+nicht lesbar: {} | not readable: {} | ilegibles: {} | illisibles : {} | non leggibili: {}
+Die Dateien lassen sich nicht lesen. | The files cannot be read. | No se pueden leer los archivos. | Impossible de lire les fichiers. | Impossibile leggere i file.
+WLAN einrichten | Set up Wi-Fi | Configurar el wifi | Configurer le Wi-Fi | Configura il Wi-Fi
+WLAN, in dem auch das Radio ist | Wi-Fi network your radio uses | Red wifi en la que está la radio | Réseau Wi-Fi utilisé par la radio | Rete Wi-Fi usata dalla radio
+Name des WLANs | Name of the Wi-Fi network | Nombre de la red wifi | Nom du réseau Wi-Fi | Nome della rete Wi-Fi
+WLAN-Kennwort | Wi-Fi password | Contraseña del wifi | Mot de passe Wi-Fi | Password del Wi-Fi
+Kennwort anzeigen | Show password | Mostrar contraseña | Afficher le mot de passe | Mostra password
+Verbinden | Connect | Conectar | Connecter | Connetti
+Suche WLANs … | Looking for networks … | Buscando redes … | Recherche des réseaux … | Cerco le reti …
+Der ESP32 ist jetzt im Heimnetz unter dieser Adresse: | The ESP32 is now in your home network at this address: | El ESP32 ya está en tu red doméstica con esta dirección: | L'ESP32 est maintenant sur votre réseau à cette adresse : | L'ESP32 è ora nella rete di casa a questo indirizzo:
+Schreib dir die Adresse auf. | Write down the address. | Apunta la dirección. | Notez l'adresse. | Annota l'indirizzo.
+Stell im Router ein, dass der ESP32 („Gondolink“) immer diese Adresse bekommt. | Set your router to always give the ESP32 (“Gondolink”) this address. | Configura el router para que el ESP32 («Gondolink») reciba siempre esta dirección. | Réglez votre box pour que l'ESP32 (« Gondolink ») reçoive toujours cette adresse. | Imposta il router in modo che l'ESP32 («Gondolink») riceva sempre questo indirizzo.
+Trag sie am Radio in den Netzwerkeinstellungen als DNS-Server ein, beide Felder. | Enter it as the DNS server in the radio's network settings, in both fields. | Introdúcela como servidor DNS en los ajustes de red de la radio, en los dos campos. | Saisissez-la comme serveur DNS dans les paramètres réseau de la radio, dans les deux champs. | Inseriscilo come server DNS nelle impostazioni di rete della radio, in entrambi i campi.
+Verbinde dieses Gerät wieder mit deinem WLAN und öffne die Adresse im Browser. | Connect this device to your own Wi-Fi again and open the address in your browser. | Vuelve a conectar este dispositivo a tu wifi y abre la dirección en el navegador. | Reconnectez cet appareil à votre Wi-Fi et ouvrez l'adresse dans le navigateur. | Ricollega questo dispositivo al tuo Wi-Fi e apri l'indirizzo nel browser.
+Anderes WLAN … | Other network … | Otra red … | Autre réseau … | Altra rete …
+Kein WLAN gefunden. Der ESP32 kann nur 2,4 GHz. | No Wi-Fi network found. The ESP32 only supports 2.4 GHz. | No se ha encontrado ninguna red wifi. El ESP32 solo admite 2,4 GHz. | Aucun réseau Wi-Fi trouvé. L'ESP32 ne gère que le 2,4 GHz. | Nessuna rete Wi-Fi trovata. L'ESP32 supporta solo i 2,4 GHz.
+Der ESP32 antwortet nicht. Lade die Seite neu. | The ESP32 is not responding. Reload the page. | El ESP32 no responde. Recarga la página. | L'ESP32 ne répond pas. Rechargez la page. | L'ESP32 non risponde. Ricarica la pagina.
+Verbunden! Das WLAN „Gondolink“ schaltet sich jetzt ab, diese Anleitung bleibt stehen. | Connected! The “Gondolink” Wi-Fi is now turning off, these instructions stay here. | ¡Conectado! La red wifi «Gondolink» se apaga ahora, estas instrucciones se quedan aquí. | Connecté ! Le Wi-Fi « Gondolink » s'éteint maintenant, ces instructions restent affichées. | Connesso! Il Wi-Fi «Gondolink» ora si spegne, queste istruzioni restano qui.
+Bitte ein WLAN wählen. | Please choose a network. | Elige una red wifi. | Veuillez choisir un réseau. | Scegli una rete Wi-Fi.
+Verbinde mit {} … Das dauert bis zu 30 Sekunden. | Connecting to {} … This can take up to 30 seconds. | Conectando a {} … Puede tardar hasta 30 segundos. | Connexion à {} … Cela peut prendre jusqu'à 30 secondes. | Connessione a {} … Possono volerci fino a 30 secondi.
+Das ging nicht. Versuch es noch einmal. | That did not work. Please try again. | No ha funcionado. Inténtalo de nuevo. | Échec. Veuillez réessayer. | Non ha funzionato. Riprova.
+[einrichten]
+Keine Verbindung. Stimmt das Kennwort? | No connection. Is the password correct? | No hay conexión. ¿Es correcta la contraseña? | Pas de connexion. Le mot de passe est-il correct ? | Nessuna connessione. La password è corretta?
+Die Zugangsdaten ließen sich nicht speichern. | The login details could not be saved. | No se han podido guardar los datos de acceso. | Impossible d'enregistrer les identifiants. | Impossibile salvare i dati di accesso.
+[radio]
+Die Liste ist voll. | The list is full. | La lista está llena. | La liste est pleine. | L'elenco è pieno.
+# Meldungen aus dem ESP32
+Kein Radio gefunden. Spiele am Radio einmal einen Sender aus der Liste. | No radio found. Play a station from the list on the radio once. | No se ha encontrado ninguna radio. Reproduce una vez en la radio una emisora de la lista. | Aucune radio trouvée. Lancez une fois une station de la liste sur la radio. | Nessuna radio trovata. Avvia una volta sulla radio una stazione dell'elenco.
+Das Radio lehnt die PIN ab. | The radio rejects the PIN. | La radio rechaza el PIN. | La radio refuse le code PIN. | La radio rifiuta il PIN.
+Das Radio antwortet nicht. | The radio is not responding. | La radio no responde. | La radio ne répond pas. | La radio non risponde.
+Dieser Sender steht nicht mehr in der Liste. | This station is no longer in the list. | Esta emisora ya no está en la lista. | Cette station n'est plus dans la liste. | Questa stazione non è più nell'elenco.
+Das Radio hängt fest. Zieh kurz seinen Netzstecker. | The radio is stuck. Unplug it briefly. | La radio se ha bloqueado. Desenchúfala un momento. | La radio est bloquée. Débranchez-la un instant. | La radio è bloccata. Stacca brevemente la spina.
+Der Sender „{}“ lässt sich am Radio nicht anwählen. | The station “{}” cannot be selected on the radio. | No se puede seleccionar la emisora «{}» en la radio. | Impossible de sélectionner la station « {} » sur la radio. | Impossibile selezionare la stazione «{}» sulla radio.
+Das Radio nimmt diese Quelle gerade nicht an. | The radio does not accept this source right now. | La radio no acepta esta fuente ahora mismo. | La radio n'accepte pas cette source pour le moment. | La radio non accetta questa sorgente al momento.
+Das Radio nimmt diese Auswahl gerade nicht an. | The radio does not accept this selection right now. | La radio no acepta esta selección ahora mismo. | La radio n'accepte pas ce choix pour le moment. | La radio non accetta questa scelta in questo momento.
+Nicht gespeichert, der Sender spielt nicht. | Not saved, the station is not playing. | No guardado, la emisora no suena. | Non enregistré, la station n'est pas en lecture. | Non salvata, la stazione non è in riproduzione.
+Auf diesem Platz liegt am Radio inzwischen etwas anderes. Wähl ihn bitte noch einmal. | The radio now has something else on this preset. Please choose it again. | En esta memoria de la radio hay ahora otra cosa. Elígela de nuevo. | Cette présélection contient maintenant autre chose sur la radio. Choisis-la à nouveau. | Su questa memoria della radio ora c'è altro. Sceglila di nuovo.
+Das Radio hat den Sender nicht gespeichert. | The radio did not save the station. | La radio no ha guardado la emisora. | La radio n'a pas enregistré la station. | La radio non ha salvato la stazione.
+Diesen Eintrag gibt es am Radio nicht mehr. | This entry no longer exists on the radio. | Esta entrada ya no existe en la radio. | Cette entrée n'existe plus sur la radio. | Questa voce non esiste più sulla radio.
+Nicht abspielbar: {} | Cannot be played: {} | No se puede reproducir: {} | Lecture impossible : {} | Impossibile riprodurre: {}
+Kein MP3: {} | Not an MP3: {} | No es un MP3: {} | Pas un MP3 : {} | Non è un MP3: {}
+Diese Folge lässt sich nicht mittendrin starten, sie beginnt von vorn. | This episode cannot be started midway, it starts from the beginning. | Este episodio no se puede iniciar a la mitad, empieza desde el principio. | Cet épisode ne peut pas démarrer en cours de route, il reprend au début. | Questo episodio non può partire da metà, ricomincia dall'inizio.
+Das Gerät mit der Musik meldet sich nicht. Öffne dort die Seite „Dieses Gerät“ und lass sie offen. | The device with the music is not responding. Open the “This device” page there and keep it open. | El dispositivo con la música no responde. Abre en él la página «Este dispositivo» y déjala abierta. | L'appareil qui contient la musique ne répond pas. Ouvrez-y la page « Cet appareil » et laissez-la ouverte. | Il dispositivo con la musica non risponde. Apri lì la pagina «Questo dispositivo» e lasciala aperta.
+abgelehnt | rejected | rechazado | refusé | rifiutato
+Liste ungültig | invalid list | lista no válida | liste non valide | elenco non valido
+Liste zu lang | list too long | lista demasiado larga | liste trop longue | elenco troppo lungo
+nicht gespeichert | not saved | no guardado | non enregistré | non salvato
+Speicher voll | storage full | memoria llena | mémoire pleine | memoria piena
+Die Senderliste ist voll | The station list is full | La lista de emisoras está llena | La liste des stations est pleine | L'elenco delle stazioni è pieno
+Die Datei partitions.csv fehlt im Sketch | The file partitions.csv is missing from the sketch | Falta el archivo partitions.csv en el sketch | Le fichier partitions.csv manque dans le sketch | Manca il file partitions.csv nello sketch
+[info]
+Läuft seit {} s | Running for {} s | En marcha desde hace {} s | En marche depuis {} s | Attivo da {} s
+Letzter Startgrund: {} | Last start reason: {} | Motivo del último arranque: {} | Raison du dernier démarrage : {} | Motivo dell'ultimo avvio: {}
+Selbst neu gestartet: {}, zuletzt wegen: {} | Restarted itself: {}, last reason: {} | Reinicios propios: {}, último motivo: {} | Redémarrages automatiques : {}, dernière raison : {} | Riavvii automatici: {}, ultimo motivo: {}
+WLAN-Abbrüche: {}, letzter Grund: {} | Wi-Fi drops: {}, last reason: {} | Cortes de wifi: {}, último motivo: {} | Coupures Wi-Fi : {}, dernière raison : {} | Interruzioni Wi-Fi: {}, ultimo motivo: {}
+Empfang: {} dBm | Signal: {} dBm | Señal: {} dBm | Signal : {} dBm | Segnale: {} dBm
+Freier Speicher: {}, kleinster: {} | Free memory: {}, lowest: {} | Memoria libre: {}, mínimo: {} | Mémoire libre : {}, minimum : {} | Memoria libera: {}, minimo: {}
+Stromsparen: {}, bisher {} % der Zeit wach | Power saving: {}, awake {} % of the time so far | Ahorro de energía: {}, despierto el {} % del tiempo | Économie d'énergie : {}, éveillé {} % du temps | Risparmio energetico: {}, tempo attivo finora {} %
+gerade wach | awake right now | ahora despierto | éveillé en ce moment | ora attivo
+an | on | activado | activée | attivo
+NAS-Anschluss | NAS port | puerto NAS | port NAS | porta NAS
+DNS-Anschluss | DNS port | puerto DNS | port DNS | porta DNS
+Einrichtung | setup | configuración | configuration | configurazione
+WLAN wieder da | Wi-Fi is back | el wifi ha vuelto | Wi-Fi de retour | Wi-Fi di nuovo disponibile
+WLAN eingerichtet | Wi-Fi set up | wifi configurado | Wi-Fi configuré | Wi-Fi configurato
+kein WLAN | no Wi-Fi | sin wifi | pas de Wi-Fi | nessun Wi-Fi
+Router antwortet nicht | router not responding | el router no responde | la box ne répond pas | il router non risponde
+alles zurückgesetzt | everything reset | todo restablecido | tout réinitialisé | tutto ripristinato
+WLAN zurückgesetzt | Wi-Fi reset | wifi restablecido | Wi-Fi réinitialisé | Wi-Fi ripristinato
