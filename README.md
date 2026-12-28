@@ -1,4 +1,4 @@
-![Gondolink](docs/gondolink/logo.svg)
+<img src="docs/gondolink/logo.svg" alt="Gondolink" width="680">
 
 # Gondolink
 
