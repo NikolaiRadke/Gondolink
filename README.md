@@ -1,4 +1,4 @@
-<img src="docs/gondolink/logo.svg" alt="Gondolink" width="680">
+<img src="docs/gondolink/banner.svg" alt="Gondolink. Your Music. Your Radio. Senza limiti." width="788">
 
 # Gondolink
 
@@ -164,6 +164,7 @@ Gondolink is free and open source. If you like it, a coffee keeps it going:
 ## Credits and license
 
 - **Gondolink:** Nikolai Radke, [monstermaker.de](https://www.monstermaker.de)
+- **Banner lettering:** outlines from [Inter](https://rsms.me/inter/) (SIL Open Font License)
 - **Station search and logos:** [Radio Browser](https://www.radio-browser.info)
 - **Podcast search:** [fyyd.de](https://fyyd.de)
 - **Station directory:** its format was worked out with the help of the notes in
