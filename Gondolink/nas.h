@@ -59,6 +59,7 @@ bool folgeNeu = true;                 // die gewählte Folge hat das Radio noch 
 Ort folgeOrt; uint32_t folgeMs = 0;   // folgeMs = zuletzt gehörte Stelle, solange das Radio selbst abspielt
 bool folgeAb = false, folgeLaeuft = false;
 void folgeVorn() { folgeOrt = {}; folgeMs = 0; folgeAb = folgeHier = false; }
+std::atomic<int> ukwNummer{-1};       // ebenso UKW, -2 = hat dieses Radio nicht
 std::atomic<int> irNummer{-1};        // Nummer der Quelle Internetradio, -1 = noch nicht gefragt
 
 void nasWaehlen(int nr) { nasNr = nr; nasOrt = {}; }  // Aufrufer hält nasSperre
@@ -151,7 +152,7 @@ void radioMerken(const std::string& ip, const std::string& pin) {
   {
     std::lock_guard<std::mutex> s(nasSperre);
     if ((ip.empty() || ip == radioIp) && (pin.empty() || pin == radioPin)) return;
-    if (!ip.empty()) { radioIp = ip; irNummer = -1; }
+    if (!ip.empty()) { radioIp = ip; irNummer = ukwNummer = -1; }
     if (!pin.empty()) radioPin = pin;
     t = radioIp + "\n" + radioPin + "\n";
   }
@@ -588,6 +589,10 @@ std::string fsInternetradio() {
     return false;
   });
   return nr.empty() ? name : nr;
+}
+bool istUkw(const std::string& quelle) {
+  if (ukwNummer == -1) { int nr = -2; fsListe("sys.caps.validModes", [&](const std::string& k, auto f) { if (f("id").compare(0, 2, "FM")) return false; nr = atoi(k.c_str()); return true; }); ukwNummer = nr; }
+  return quelle == std::to_string(ukwNummer);
 }
 // Seite, von der kommt, was das Radio gerade als Internetradio spielt, leer = ein Radiosender. Wirft, wenn das Radio schweigt
 std::string eigeneSeite(const std::string& quelle) {
@@ -1434,17 +1439,51 @@ std::string nasZustand() {
   Ort o; { std::lock_guard<std::mutex> s(nasSperre); o = nasOrt; }
   return r + (!da ? "" : vomGeraet(l, g) ? "/geraet" : "/musik") + "\t" + sekunden(o) + "\t" + l.titel;
 }
+// Bei UKW legt das Radio in den Favoriten nur die Frequenz ab, etwa „ 88.80MHz“. Den Namen dazu (RDS) merkt sich der ESP32: je Zeile
+// Frequenz in kHz und Name. Anderswo sendet dort jemand anderes, deshalb zählt immer nur, was zuletzt zu hören war.
+const char* const UKW_NAMEN = "/ukwnamen.txt";
+uint32_t khzAus(const std::string& t) {  // 0 = keine Frequenz
+  char* rest; double mhz = strtod(t.c_str(), &rest);
+  while (*rest == ' ') rest++;
+  return mhz > 0 && mhz < 1000 && !strncasecmp(rest, "MHz", 3) ? lround(mhz * 1000) : 0;
+}
+// Mit jeder Abfrage der Webseiten, khz = 0: Gerade läuft kein UKW
+void ukwNameMerken(const std::string& quelle, uint32_t khz, std::string name) {
+  static uint32_t jetzt = 0, seit = 0; static bool fertig = false;
+  if (khz != jetzt) { jetzt = khz; seit = millis(); fertig = false; return; }
+  if (!khz || fertig) return;
+  for (char& c : name) if ((uint8_t)c < 32) c = ' ';
+  name.erase(0, name.find_first_not_of(' ')); name.erase(name.find_last_not_of(' ') + 1);
+  if (khzAus(name)) name = "";
+  // Der Name kommt rund 2 s nach dem Umstellen, vorher könnte es noch der alte sein. Kommt 20 s lang keiner, sendet hier niemand einen.
+  if (millis() - seit < (name.empty() ? 20000 : 3000)) return;
+  std::string favoriten = dateiLesen(listeDatei('f', quelle).c_str()), alt = dateiLesen(UKW_NAMEN), neu; bool dabei = false;
+  for (size_t i = 0, e; i < favoriten.size(); i = e + 1) {
+    e = std::min(favoriten.find('\n', i), favoriten.size());
+    size_t t = favoriten.find('\t', i); if (t >= e) continue;
+    uint32_t k = khzAus(favoriten.substr(t + 1, e - t - 1)); std::string z = std::to_string(k) + "\t";
+    if (!k || ("\n" + neu).find("\n" + z) != std::string::npos) continue;
+    if (k == khz) { dabei = true; if (!name.empty()) neu += z + name + "\n"; continue; }
+    size_t a = ("\n" + alt).find("\n" + z);
+    if (a != std::string::npos) neu += alt.substr(a, alt.find('\n', a) - a) + "\n";
+  }
+  if (!dabei) return;  // kein Favorit, das kann er aber noch werden
+  fertig = true;
+  if (neu != alt) dateiSchreiben(UKW_NAMEN, neu);
+}
 // Was läuft am Radio? an, Sender, Titel, die letzte Meldung, Lautstärke und Zahl der Stufen, getrennt durch Tabulator.
 // mehr: dazu Nummer der Quelle, Adresse des Bilds, Seite der eigenen Musik, letzter echter Sender, Zustand (1 = verbindet, 2 = spielt),
-// Stelle und Dauer in Sekunden, bei eigener Musik noch die Nummer des Lieds ab 0 und die Zahl der Lieder, dann 1 = stumm, 0 = nicht, leer = geht hier nicht
+// Stelle und Dauer in Sekunden, bei eigener Musik noch die Nummer des Lieds ab 0 und die Zahl der Lieder, dann 1 = stumm, 0 = nicht, leer = geht hier nicht,
+// zuletzt bei UKW die Frequenz in kHz
 std::atomic<bool> istStumm{false};
 std::string radioZustand(bool mehr) {  // manche Titel sind doppelt verpackt, daher zweimal klartext
   static std::string stufen;  // so viele Lautstärken kennt das Radio, 0 bis stufen - 1
-  std::string an = "0", name, titel, meldung, laut, quelle, bild, stand, woher, wo = "0\t0", lied = "\t", stumm;
+  std::string an = "0", name, titel, meldung, laut, quelle, bild, stand, woher, wo = "0\t0", lied = "\t", stumm, khz;
   try {
     an = fsLesen("sys.power");
     if (an == "1") { name = klartext(klartext(fsLesen("play.info.name"))); titel = klartext(klartext(fsLesen("play.info.text"))); laut = fsLesen("sys.audio.volume"); }
-    if (an == "1" && mehr) { quelle = fsLesen("sys.mode"); bild = klartext(fsLesen("play.info.graphicUri")); stand = fsLesen("play.status"); stumm = fsLesen("sys.audio.mute"); istStumm = stumm == "1"; woher = eigeneSeite(quelle); if (woher == "/podcast") folgeLesen(); }
+    if (an == "1" && mehr) { quelle = fsLesen("sys.mode"); bild = klartext(fsLesen("play.info.graphicUri")); stand = fsLesen("play.status"); stumm = fsLesen("sys.audio.mute"); istStumm = stumm == "1"; woher = eigeneSeite(quelle); if (woher == "/podcast") folgeLesen(); if (istUkw(quelle)) khz = fsLesen("play.frequency"); }
+    if (mehr) ukwNameMerken(quelle, strtoul(khz.c_str(), nullptr, 10), name);
     if (an == "1" && stufen.empty()) stufen = fsLesen("sys.caps.volumeSteps");
   } catch (FsFehler& f) { an = "-"; meldung = f.text; }
   if (woher == "/podcast") { std::lock_guard<std::mutex> s(sperre); name = folgeFeld(F_TITEL); titel = folgeFeld(F_PODCAST); }
@@ -1469,7 +1508,7 @@ std::string radioZustand(bool mehr) {  // manche Titel sind doppelt verpackt, da
   if (!nasMeldung.empty()) meldung = nasMeldung;
   for (auto* t : {&name, &titel, &bild}) for (char& c : *t) if ((uint8_t)c < 32) c = ' ';
   return an + "\t" + name + "\t" + titel + "\t" + meldung + "\t" + laut + "\t" + stufen +
-    (mehr ? "\t" + quelle + "\t" + bild + "\t" + woher + "\t" + std::to_string(fremderSender ? -1 : letzterSender) + "\t" + stand + "\t" + wo + "\t" + lied + "\t" + stumm : "");
+    (mehr ? "\t" + quelle + "\t" + bild + "\t" + woher + "\t" + std::to_string(fremderSender ? -1 : letzterSender) + "\t" + stand + "\t" + wo + "\t" + lied + "\t" + stumm + "\t" + khz : "");
 }
 // Für die Startseite: eine Zeile zu Radio und ESP32 (am Ende 1 = Klang oder Schlummertimer lässt sich einstellen), dann je Quelle eine mit Nummer, Kennung, Name und wählbar 0 oder 1
 std::string startAngaben() {

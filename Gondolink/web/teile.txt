@@ -57,7 +57,7 @@ const bildAdresse=u=>{try{const a=new URL(u,location);return/^airable\./.test(a.
 async function radio(){
   if(fragtRadio)return;fragtRadio=true;
   try{const f=(await(await fetch('/radio?mehr')).text()).split('\t').map(x=>x.trim()),z={};
-    'an name titel meldung laut stufen k bild woher letzter stand ort dauer nr zahl stumm'.split(' ').forEach((n,i)=>z[n]=f[i]||'');
+    'an name titel meldung laut stufen k bild woher letzter stand ort dauer nr zahl stumm khz'.split(' ').forEach((n,i)=>z[n]=f[i]||'');
     lautZeigen(z.an,z.laut,+z.stufen);if(Date.now()-lautZeit>3000)stummZeigen(z.stumm);
     if(!quellen.length&&z.an!=='-'){const[g,m]=await quellenLesen();quellen=m;geraetName=g[0];$('kb').hidden=g[8]!=='1'}
     const q=z.q=quellen.find(q=>q.k===z.k);z.an1=z.an==='1';z.lied=z.woher==='/musik'||z.woher==='/geraet';z.pod=z.woher==='/podcast';
@@ -88,7 +88,7 @@ const bau=(art,text,k)=>{const e=document.createElement(art);e.textContent=text;
 function eintrag(name,titel,tun,{bild,klein,pfeil}={},...k){const l=bau('li',''),b=taste('',titel,tun),n=bau('span',name,'n');b.className='p';
   if(klein)n.append(bau('small',klein));if(bild)b.append(bild);b.append(n);if(pfeil)b.append(bau('span','›','ab'));l.append(b,...k);return l}
 const zurueckReihe=(text,tun)=>eintrag(text,_('Zurück'),tun,{bild:bau('span','‹','b o')});
-const laufendes=()=>document.querySelectorAll('[data-n]').forEach(b=>b.classList.toggle('an',lage.k===b.dataset.k&&!lage.woher&&lage.spielt&&lage.name===b.dataset.n));
+const laufendes=()=>document.querySelectorAll('[data-n]').forEach(b=>b.classList.toggle('an',lage.k===b.dataset.k&&!lage.woher&&lage.spielt&&(b.dataset.f?lage.khz===b.dataset.f:lage.name===b.dataset.n)));
 const merkbar=(l,k,name)=>{const b=l.firstChild;b.dataset.k=k;b.dataset.n=name;return l};
 // Sender einer Quelle: antippen spielt, der Stern legt ihn auf einen Platz. plaetze = null: ohne Stern
 const senderReihe=(k,name,was,plaetze,neu,mehr,...t)=>merkbar(eintrag(name,_('Am Radio spielen'),()=>{const alt=lage.name;starten(name,was,z=>(k===null?z.ir:z.k===k)&&z.spielt&&!z.woher&&(z.name===name||z.name!==alt),30000)},mehr,...plaetze?[stern(name,plaetze,()=>platzWahl(k,name,was,plaetze,neu))]:[],...t),k,name);
@@ -118,18 +118,21 @@ function menue(quelle,plaetze,neu){
   let vorher;
   return{zeigen,suche(an){sucht=an;zeigen()},lage(){laufendes();const d=!!dran()+' '+!!warte+quelle()?.k;if(d!==vorher){vorher=d;fehlt='-';zeigen()}else if(!sucht&&!da[weg()])holen(weg())}}}
 // Favoriten sind die Speicherplätze am Radio, 1 bis 10 liegen auch auf der Fernbedienung. Das Radio speichert nur, was gerade spielt
+// UKW: Als Favorit merkt sich das Radio nur die Frequenz, etwa „ 88.80MHz“. khz = 0: keine
+const khzAus=t=>Math.round((t.match(/^\s*([\d.]+)\s*MHz/i)?.[1]||0)*1000),alsMhz=k=>(k/1000).toLocaleString(sprache,{minimumFractionDigits:1,maximumFractionDigits:2})+' MHz';
 function favoritenZeigen(f,k){$('fv').hidden=!f.length;
-  $('fl').replaceChildren(...f.map(e=>merkbar(eintrag(e.name,_('Am Radio spielen'),()=>starten(e.name,'platz '+k+' '+e.nr,z=>z.k===k&&z.spielt&&z.name===e.name),{bild:bau('b',+e.nr+1,'nr')}),k,e.name)))}
+  $('fl').replaceChildren(...f.map(e=>{const khz=khzAus(e.name),name=khz?alsMhz(khz):e.name,l=merkbar(eintrag(name,_('Am Radio spielen'),()=>starten(name,'platz '+k+' '+e.nr,z=>z.k===k&&z.spielt&&(khz?+z.khz===khz:z.name===e.name)),{bild:bau('b',+e.nr+1,'nr'),klein:e.klein}),k,e.name);
+    if(khz)l.firstChild.dataset.f=khz;return l}))}
 const stern=(name,f,tun)=>{const da=f.some(e=>e.name===name),b=taste(da?'★':'☆',_('Auf einen Platz am Radio legen: {}',name),tun);b.className='s'+(da?' da':'');return b};
 function platzWahl(k,name,befehl,f,neu){
   const d=document.createElement('dialog'),h=document.createElement('p'),u=document.createElement('ol'),zu=()=>d.remove();h.textContent=_('Auf welchen Platz soll {}?',name);
   for(let i=0;i<10;i++){const alt=f.find(e=>+e.nr===i),l=document.createElement('li'),b=taste('',_('Platz {}',i+1),()=>{zu();aufPlatz(k,i,name,befehl,alt,neu)}),n=document.createElement('b');n.className='nr';n.textContent=i+1;
-    b.append(n,alt?alt.name:_('frei'));if(!alt)b.className='frei';l.append(b);u.append(l)}
+    b.append(n,alt?khzAus(alt.name)?alsMhz(khzAus(alt.name)):alt.name:_('frei'));if(!alt)b.className='frei';l.append(b);u.append(l)}
   d.append(h,u,taste(_('Abbrechen'),_('Abbrechen'),zu));d.onclose=zu;document.body.append(d);d.showModal()}
 async function aufPlatz(k,i,name,befehl,alt,neu){
   let f=null;starten(name,'merke '+i+' '+befehl,()=>!!f,45000,_('Speichere {} auf Platz {} …',name,i+1));
   for(const w=warte;warte===w&&!f;){await new Promise(j=>setTimeout(j,1500));
-    if(w.da)try{const n=await gemerkt('f',k),e=n.find(e=>+e.nr===i);if(e&&(e.name===name||e.name!==alt?.name))f=n}catch(e){}}
+    if(w.da)try{const n=await gemerkt('f',k),e=n.find(e=>+e.nr===i);if(e&&(e.name===name||e.name!==alt?.name||khzAus(e.name)&&khzAus(e.name)===+lage.khz))f=n}catch(e){}}
   try{neu(f||await gemerkt('f',k))}catch(e){}}  // auch wenn es nicht ging: Vielleicht liegt am Radio inzwischen etwas anderes
 const nachsehen=(...ms)=>ms.forEach(m=>setTimeout(radio,m));
 const taste1=t=>befehl(t).then(()=>nachsehen(400,1500,3000)).catch(()=>fuss(_('Das geht gerade nicht.')));

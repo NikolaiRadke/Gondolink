@@ -185,12 +185,13 @@ esp_err_t webAnfrage(httpd_req_t* r) {
     bildSenden(r, pfad.substring(6, 10).toInt());
   } else if (pfad.startsWith("/nas/")) {
     nasBildSenden(r, strtoul(r->uri + 5, nullptr, 16));
-  } else if (pfad == "/sender" || pfad == "/zustand" || pfad == "/protokoll" || pfad == "/nas" || pfad == "/radio" || pfad == "/radio?mehr" || pfad == "/start" || pfad.startsWith("/zuspiel?") || pfad == "/mediaserver" || pfad == "/podcasts" || pfad == "/folge") {
+  } else if (pfad == "/sender" || pfad == "/zustand" || pfad == "/protokoll" || pfad == "/nas" || pfad == "/radio" || pfad == "/radio?mehr" || pfad == "/start" || pfad.startsWith("/zuspiel?") || pfad == "/mediaserver" || pfad == "/podcasts" || pfad == "/ukwnamen" || pfad == "/folge") {
     if (pfad == "/sender") { std::lock_guard<std::mutex> s(sperre); a = alsText(true); }
     else if (pfad == "/nas") a = nasZustand();
     else if (pfad.startsWith("/radio")) a = radioZustand(pfad != "/radio");
     else if (pfad == "/start") a = startAngaben();
     else if (pfad == "/podcasts") a = dateiLesen("/podcasts.txt");
+    else if (pfad == "/ukwnamen") a = dateiLesen(UKW_NAMEN);
     else if (pfad == "/folge") { std::lock_guard<std::mutex> s(sperre); a = folge; }
     else if (pfad.startsWith("/zuspiel?")) a = stromZustand(r->uri + 9);
     else if (pfad == "/mediaserver") a = geraeteSuchen(MEDIASERVER);

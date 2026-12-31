@@ -15,7 +15,7 @@ const dran=()=>lage.an1&&lage.k===K;
 const neu=f=>{favoriten=f;zeigen()};
 function filtern(){const w=$('f').value.trim().toLowerCase();
   $('sl').replaceChildren(...sender.filter(s=>s.name.toLowerCase().includes(w)).map(s=>senderReihe(K,s.name,'eintrag '+K+' '+s.nr,favoriten,neu,{})));laufendes()}
-function zeigen(){favoritenZeigen(favoriten,K);$('sv').hidden=!sender.length;filtern();knopf()}
+function zeigen(){favoritenZeigen(favoriten.map(e=>{const n=namen[khzAus(e.name)];return n?{...e,klein:_('zuletzt: {}',n)}:e}),K);$('sv').hidden=!sender.length;filtern();knopf()}
 $('ms').onclick=()=>platzWahl(K,lage.name||q.name,'jetzt',favoriten,neu);
 // Was keine Liste hat, startet mit einem Knopf. DAB braucht ihn nur, bis die Sender einmal gelesen sind
 function knopf(){const leer=istDAB(q)&&!sender.length;
@@ -24,8 +24,10 @@ function knopf(){const leer=istDAB(q)&&!sender.length;
 $('um').onclick=()=>{starten(q.name,'quelle '+K,z=>z.k===K);knopf()};$('f').oninput=filtern;$('s').onsubmit=ev=>{ev.preventDefault();filtern();$('f').blur()};
 // UKW: Frequenz in kHz, Grenzen und Schrittweite nennt das Radio
 let khz=0,band=[],sucht=false,stellt=false,ziel=null,stellZeit=0;
+let namen={},namenText='',gehoert='';  // die zuletzt gehörten Sendernamen zu den Favoriten, nach Frequenz
+async function namenLesen(){const t=await(await fetch('/ukwnamen')).text();if(t===namenText)return;namenText=t;namen=Object.fromEntries(t.split('\n').filter(Boolean).map(z=>z.split('\t')));zeigen()}
 const ukw=()=>/^FM/i.test(q?.id)&&dran();
-function ukwZeigen(){$('uk').hidden=!ukw()||!+band[1];$('uf').textContent=(khz/1000).toLocaleString(sprache,{minimumFractionDigits:1,maximumFractionDigits:2})+' MHz';
+function ukwZeigen(){$('uk').hidden=!ukw()||!+band[1];$('uf').textContent=alsMhz(khz);
   for(const b of['u1','u2','u3','u4'])$(b).disabled=sucht;if(!sucht){$('u1').disabled=khz<=band[0];$('u2').disabled=khz>=band[1]}}
 async function ukwLesen(){const r=await fetch('/ukw');if(!r.ok)throw Error('');const[f,...b]=(await r.text()).split('\t');if(!stellt&&Date.now()-stellZeit>1500){khz=+f;band=b.map(Number);ukwZeigen()}return+f}
 async function stellen(d){  // immer nur eine Änderung unterwegs, danach gilt der neueste Wert
@@ -44,7 +46,7 @@ beiLage=async z=>{
   if(!q){q=quellen.find(x=>x.k===K);if(!q)return;$('n').textContent=q.name;
     if(hatListe())try{const[f,s]=await Promise.all([gemerkt('f',K),istDAB(q)?gemerkt('s',K):[]]);if(!frisch){favoriten=f;sender=s}}catch(e){}
     gelesen=true;zeigen()}
-  laufendes();knopf();ukwZeigen();if(ukw()&&!sucht)ukwLesen().catch(()=>{});
+  laufendes();knopf();ukwZeigen();if(ukw()&&!sucht)ukwLesen().catch(()=>{});if(/^FM/i.test(q.id)){namenLesen().catch(()=>{});if(z.khz&&z.khz!==gehoert){gehoert=z.khz;nachsehen(3500)}}
   if(!dran())frisch=false;
   else if(!frisch&&hatListe()){frisch=laedt=true;
     try{neu(await listeLesen('f',K));if(istDAB(q))sender=await listeLesen('s',K)}catch(e){frisch=false}

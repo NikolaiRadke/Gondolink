@@ -17,6 +17,7 @@ Schlummertimer in Minuten | Sleep timer in minutes | Temporizador en minutos | M
 Noch {} min | {} min left | Quedan {} min | Encore {} min | Ancora {} min
 Aus | Off | No | Non | No
 Lautstärke | Volume | Volumen | Volume | Volume
+zuletzt: {} | last heard: {} | último: {} | dernier : {} | ultimo: {}
 Suchlauf | Scan | Búsqueda | Recherche | Ricerca
 Suchlauf abwärts | Scan down | Buscar hacia abajo | Recherche vers le bas | Ricerca indietro
 Suchlauf aufwärts | Scan up | Buscar hacia arriba | Recherche vers le haut | Ricerca avanti

@@ -51,6 +51,8 @@ Measured on a Kenwood M-7000S:
 - `play.addPreset` stores the station that is playing. Presets cannot be deleted or moved from outside.
 - The radio reveals presets, station lists and menus only while that source is playing. Gondolink keeps the last
   state in flash.
+- For FM, a preset holds only the frequency. Gondolink remembers the RDS name it heard there last and shows it below
+  the frequency. It is replaced or removed when the preset is played somewhere else.
 - While the radio loads more of a long list, it answers `FS_NODE_BLOCKED` for 1 to 2 seconds.
 - After switching to internet radio, it starts its last station by itself.
 
