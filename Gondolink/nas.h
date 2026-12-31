@@ -28,6 +28,7 @@ std::mutex nasSperre;                 // schützt alles bis zur Leerzeile
 std::vector<uint32_t> nasStellen;     // Anfang jedes Lieds in der Liste
 int nasNr = 0;
 struct Ort { uint32_t ab = 0, ton = 0, ganz = 0, dauer = 0; bool fest = false; } nasOrt;  // im Lied nasNr: gehört bis Byte ab, die Musik geht von ton bis ganz und dauert so viele ms
+int nasWieder = 0;                    // Wiederholen: 1 = die ganze Liste, 2 = ein Lied
 bool nasSprung = false;               // nasOrt.ab hat jemand auf der Webseite verstellt
 uint32_t nasLauf = 0;                 // zählt die Aufträge von der Webseite
 uint32_t nasVerbindungen = 0;         // zählt die Verbindungen des Radios
@@ -115,6 +116,11 @@ int nasAnzahl() { return nasStellen.empty() ? 0 : nasStellen.size() - 1; }  // A
 std::vector<bool> nasOhne;
 bool nasFehlt(int nr) { return nr < (int)nasOhne.size() && nasOhne[nr]; }
 int nasDanach(int nr) { do nr++; while (nr < nasAnzahl() && nasFehlt(nr)); return nr; }
+// Was nach dem Ende dieses Lieds kommt. gut = false: Es ließ sich nicht spielen, dann nicht noch einmal
+int nasFolgt(int nr, bool gut = true) {
+  int n = nasWieder == 2 && gut && !nasFehlt(nr) ? nr : nasDanach(nr);
+  return nasWieder && n >= nasAnzahl() ? nasDanach(-1) : n;
+}
 int nasNummer(int nr) { int n = 0; for (int i = 0; i < nr; i++) n += !nasFehlt(i); return n; }  // Zählung der Webseite
 int nasStelle(int n) { int nr = nasDanach(-1); while (n-- > 0) nr = nasDanach(nr); return nr; }  // und zurück
 void nasStellenLesen() {  // Aufrufer hält nasSperre
@@ -141,6 +147,7 @@ bool nasAnhaengen(const std::string& t, int bisher) {
 void nasLaden() {
   std::lock_guard<std::mutex> s(nasSperre);
   nasStellenLesen();
+  Preferences p; if (p.begin("gondolink", true)) { nasWieder = p.getInt("wieder", 0); p.end(); }
   if (LittleFS.exists("/nas.txt")) LittleFS.remove("/nas.txt");  // von einer früheren Fassung
   if (!LittleFS.exists("/radio.txt")) return;
   File f = LittleFS.open("/radio.txt", "r");
@@ -991,7 +998,7 @@ void nasWeiter() {  // das laufende Lied ist aus der Liste genommen: das nächst
   bool ende;
   {
     std::lock_guard<std::mutex> s(nasSperre);
-    nasWaehlen(nasDanach(nasNr)); ende = nasNr >= nasAnzahl();
+    nasWaehlen(nasFolgt(nasNr)); ende = nasNr >= nasAnzahl();
     if (ende) nasNr = nasStelle(0);
   }
   nasStarten(ende ? ANHALTEN : ANWAEHLEN);
@@ -1045,8 +1052,8 @@ void nasSteuerung(void*) {
       nasGeduldBis = millis() + 10000;
       if (!nasVeraltet(w.lauf)) try {
         if (w.nr < 0) {
-          bool mehr;  // eben noch etwas angehängt
-          { std::lock_guard<std::mutex> s(nasSperre); int n = nasDanach(nasNr); mehr = n < nasAnzahl(); nasWaehlen(mehr ? n : nasStelle(0)); }
+          bool mehr;  // eben noch etwas angehängt oder das Wiederholen eingeschaltet
+          { std::lock_guard<std::mutex> s(nasSperre); int n = nasFolgt(nasNr); mehr = n < nasAnzahl(); nasWaehlen(mehr ? n : nasStelle(0)); }
           if (mehr) nasStarten(ANWAEHLEN); else fsSetzen("play.control", "0");
         }
         else {
@@ -1342,7 +1349,7 @@ bool nasBedienen(Hoerer& h) {  // false = nichts zu spielen
     if (offen) { o.ganz = m->a->ganz; if (!von) o.ton = m->stelle(); }
     if (m->aufgeben && !offen) { if (!nasVeraltet(lauf) && !uxQueueMessagesWaiting(nasGaeste)) nasSagen(GERAET_WEG); return kopf; }  // nicht, wenn das Radio nur neu verbunden hat
     if (!offen) {
-      nasSagen("Nicht abspielbar: " + l.titel); { std::lock_guard<std::mutex> s(nasSperre); nr = nasDanach(nr); anzahl = nasAnzahl(); }
+      nasSagen("Nicht abspielbar: " + l.titel); { std::lock_guard<std::mutex> s(nasSperre); nr = nasFolgt(nr, false); anzahl = nasAnzahl(); }
       if (++fehler >= 5) { fehler = 0; break; }
       if (!amRadio || nr >= anzahl) continue;
       return neuAnwaehlen();
@@ -1357,17 +1364,23 @@ bool nasBedienen(Hoerer& h) {  // false = nichts zu spielen
     if (!liedSenden(h, *m, nasOrt, o, von, lauf, nr, rahmen)) return true;
     bool weg = m->aufgeben;
     m.reset();
-    if (rahmen || von) fehler = 0; else nasSagen("Kein MP3: " + l.titel);
+    bool gut = rahmen || von, schluss = false;
+    if (gut) fehler = 0; else { nasSagen("Kein MP3: " + l.titel); if (nasWieder) fehler++; }
     if (nasVeraltet(lauf)) { for (int i = 0; i < 300; i++) if (!h.warten(50)) return true; return true; }
     if (weg) { nasSagen(GERAET_WEG); return true; }
     bool wechsel, sprung;
     {
       std::lock_guard<std::mutex> s(nasSperre);
+      int f = nasFolgt(nr, gut); bool wieder = f <= nr;
+      if (wieder && fehler >= 5) { fehler = 0; schluss = true; }  // sonst liefe eine Liste ohne ein einziges MP3 ewig im Kreis
+      else if (f == nr) { if (lauf == nasLauf) nasWaehlen(nr); continue; }  // dasselbe Lied geht ohne Pause weiter, von vorn muss das Radio neu anwählen
       int n = nasDanach(nr); anzahl = nasAnzahl();
       sprung = n > nr + 1 || (n < anzahl && nasNaechstes.nr != n); nr = n - 1;  // auch, wenn das nächste gerade erst dazukam
+      if (wieder) { sprung = true; nr = f - 1; }
       wechsel = nr + 1 >= anzahl || (nasNaechstes.nr == nr + 1 && nasNaechstes.nummer != nasJetzt.nummer);
     }
     nr++;
+    if (schluss) { nasStarten(ANHALTEN); return true; }
     if (sprung && nr < anzahl && amRadio) return neuAnwaehlen();
     if (wechsel && amRadio && rahmen) {
       NasWechsel w = {lauf, nr < anzahl ? nr : -1, millis() + std::max(0, h.vorrat()) + 500};
@@ -1474,7 +1487,7 @@ void ukwNameMerken(const std::string& quelle, uint32_t khz, std::string name) {
 // Was läuft am Radio? an, Sender, Titel, die letzte Meldung, Lautstärke und Zahl der Stufen, getrennt durch Tabulator.
 // mehr: dazu Nummer der Quelle, Adresse des Bilds, Seite der eigenen Musik, letzter echter Sender, Zustand (1 = verbindet, 2 = spielt),
 // Stelle und Dauer in Sekunden, bei eigener Musik noch die Nummer des Lieds ab 0 und die Zahl der Lieder, dann 1 = stumm, 0 = nicht, leer = geht hier nicht,
-// zuletzt bei UKW die Frequenz in kHz
+// bei UKW die Frequenz in kHz, zuletzt Wiederholen: 0 = aus, 1 = die ganze Liste, 2 = ein Lied
 std::atomic<bool> istStumm{false};
 std::string radioZustand(bool mehr) {  // manche Titel sind doppelt verpackt, daher zweimal klartext
   static std::string stufen;  // so viele Lautstärken kennt das Radio, 0 bis stufen - 1
@@ -1508,7 +1521,7 @@ std::string radioZustand(bool mehr) {  // manche Titel sind doppelt verpackt, da
   if (!nasMeldung.empty()) meldung = nasMeldung;
   for (auto* t : {&name, &titel, &bild}) for (char& c : *t) if ((uint8_t)c < 32) c = ' ';
   return an + "\t" + name + "\t" + titel + "\t" + meldung + "\t" + laut + "\t" + stufen +
-    (mehr ? "\t" + quelle + "\t" + bild + "\t" + woher + "\t" + std::to_string(fremderSender ? -1 : letzterSender) + "\t" + stand + "\t" + wo + "\t" + lied + "\t" + stumm + "\t" + khz : "");
+    (mehr ? "\t" + quelle + "\t" + bild + "\t" + woher + "\t" + std::to_string(fremderSender ? -1 : letzterSender) + "\t" + stand + "\t" + wo + "\t" + lied + "\t" + stumm + "\t" + khz + "\t" + std::to_string(nasWieder) : "");
 }
 // Für die Startseite: eine Zeile zu Radio und ESP32 (am Ende 1 = Klang oder Schlummertimer lässt sich einstellen), dann je Quelle eine mit Nummer, Kennung, Name und wählbar 0 oder 1
 std::string startAngaben() {
@@ -1592,6 +1605,11 @@ bool nasBefehl(const std::string& t, int platz = -1) {
     if (dran) nasWeiter();
     return true;
   }
+  if (t.size() == 8 && !t.compare(0, 7, "wieder ") && t[7] >= '0' && t[7] <= '2') {
+    { std::lock_guard<std::mutex> s(nasSperre); nasWieder = t[7] - '0'; }
+    Preferences p; if (p.begin("gondolink", false)) { p.putInt("wieder", t[7] - '0'); p.end(); }
+    return true;
+  }
   if (t == "stumm 0" || t == "stumm 1") {
     try { if (!fsSetzen("sys.audio.mute", t.substr(6))) return false; } catch (FsFehler& f) { return false; }
     istStumm = t[6] == '1'; return true;
@@ -1670,7 +1688,7 @@ bool nasBefehl(const std::string& t, int platz = -1) {
   }
   {
     std::lock_guard<std::mutex> s(nasSperre);
-    int n = nasNummer(nasAnzahl()), jetzt = nasNummer(nasNr), nr = t == "fort" ? jetzt : t == "weiter" ? jetzt + 1 : t == "zurueck" ? std::max(0, jetzt - 1) : !t.compare(0, 7, "spiele ") ? atoi(t.c_str() + 7) : -1;
+    int n = nasNummer(nasAnzahl()), jetzt = nasNummer(nasNr), nr = t == "fort" ? jetzt : t == "weiter" ? (nasWieder == 1 && jetzt + 1 >= n ? 0 : jetzt + 1) : t == "zurueck" ? std::max(0, jetzt - 1) : !t.compare(0, 7, "spiele ") ? atoi(t.c_str() + 7) : -1;
     if (nr < 0 || nr >= n) return false;
     if (t != "fort") nasWaehlen(nasStelle(nr));
     nasLauf++; nasMeldung = "";  // was noch läuft, darf die Stelle nicht mehr verändern
