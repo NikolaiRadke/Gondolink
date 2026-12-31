@@ -132,8 +132,14 @@ browser as before.
 - **Volume keys** control the radio while the app is open.
 - **This device** has its buttons on the lock screen.
 
-It needs Android 10 or later and is tested on a Pixel 8a with a Kenwood M-7000S. There is no ready-made file to
-install yet, [building it](App/README.md) takes one command.
+**Installing**
+
+1. Download [Gondolink.apk](https://github.com/NikolaiRadke/Gondolink/raw/main/App/Gondolink.apk) on your phone and
+   open it.
+2. Android asks once whether your browser may install apps. Allow it, then tap *Install*.
+
+It needs Android 10 or later and is tested on a Pixel 8a with a Kenwood M-7000S. You can also
+[build it yourself](App/README.md#building).
 
 **Good to know**
 
@@ -142,6 +148,8 @@ install yet, [building it](App/README.md) takes one command.
 - Some apps do not allow their audio to be captured. The radio then stays silent.
 - If the radio plays something else for a minute, the app stops sending. If a second phone starts sending, it takes
   over.
+- Android asks for the permission to record audio, because capturing the sound of other apps falls under it. The app
+  does not use the microphone.
 - Nothing is recorded or stored. The app is meant for listening privately at home. Please check whether the terms of
   your music service allow this kind of playback.
 

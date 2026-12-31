@@ -24,6 +24,5 @@ venv/
 Thumbs.db
 *.log
 
-# Android app: downloads, test key and the built app
+# Android app: downloads, test key and your own build
 /App/bau/
-*.apk
