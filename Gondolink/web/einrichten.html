@@ -13,7 +13,7 @@ button{background:var(--a);border-color:var(--a);color:var(--g);margin-top:18px;
 <label for="p">WLAN-Kennwort</label><input id="p" type="password" maxlength="63" autocomplete="off"><label class="o"><input type="checkbox" id="z">Kennwort anzeigen</label>
 <button id="k">Verbinden</button></form><div id="m" role="status">Suche WLANs …</div>
 <div id="g" hidden><p>Der ESP32 ist jetzt im Heimnetz unter dieser Adresse:</p><p><b id="i"></b></p>
-<ol><li>Schreib dir die Adresse auf.</li><li>Stell im Router ein, dass der ESP32 („Gondolink“) immer diese Adresse bekommt.</li><li>Trag sie am Radio in den Netzwerkeinstellungen als DNS-Server ein, beide Felder.</li><li>Verbinde dieses Gerät wieder mit deinem WLAN und öffne die Adresse im Browser.</li></ol></div>
+<ol><li>Schreib dir die Adresse auf.</li><li>Stell im Router ein, dass der ESP32 („Gondolink“) immer diese Adresse bekommt.</li><li>Trag sie am Radio in den Netzwerkeinstellungen als ersten DNS-Server ein, als zweiten die Adresse deines Routers (steht dort als Gateway).</li><li>Verbinde dieses Gerät wieder mit deinem WLAN und öffne die Adresse im Browser.</li></ol></div>
 </main><script>
 @@JS@@
 uebersetzen({});

@@ -7,6 +7,7 @@ Radios with the Frontier chip Venice X fetch their station list from the manufac
 
 1. **DNS:** the radio uses Gondolink as its DNS server. Gondolink answers with its own address when asked for
    `airable.wifiradiofrontier.com` and forwards every other question to the DNS server your router announces.
+   The radio's second DNS server is the router itself, so the radio keeps working when Gondolink is offline.
 2. **HTTPS (port 443):** the radio asks for its directory. Gondolink builds the start page and the folder
    "Gondolink" itself.
 3. **Passing on:** whatever Gondolink does not know, it requests from the real directory with the radio's own,

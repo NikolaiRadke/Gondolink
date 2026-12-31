@@ -63,13 +63,14 @@ version 3.x (built with 3.3.13). No other libraries are required.
    otherwise go to `http://192.168.4.1`.
 2. Choose your home network and enter its password. The page then shows Gondolink's new address. Write it down.
 3. Set your router to always give the ESP32 ("Gondolink") this address.
-4. On the radio, open the network settings, switch DHCP off and enter Gondolink's address as **DNS server**, in
-   both fields. Leave the other values as they are.
+4. On the radio, open the network settings, switch DHCP off and enter Gondolink's address as the **first DNS
+   server**. The second one is your router's address, the same as the gateway. Leave the other values as they are.
 5. Open the address in your browser. If Gondolink does not find the radio, play a station from the
    **Gondolink** folder on the radio once.
 
 The DNS entry is the whole trick: Gondolink answers when the radio asks for its station directory and passes
-everything else on to your router. To go back, switch DHCP on again.
+everything else on to your router. If Gondolink is offline, the radio asks your router instead and shows its normal
+menu. To go back for good, switch DHCP on again.
 
 **Reset:** hold the *BOOT* button of the running ESP32. After 5 seconds (slow blinking) it forgets the Wi-Fi,
 after 15 seconds (fast blinking) everything. Releasing the button counts.
@@ -119,8 +120,9 @@ The search uses [fyyd.de](https://fyyd.de). The podcasts built into the radio ke
 ## Limits
 
 - **MP3 only** for your own music and stations. The ESP32 passes the music on, it cannot convert it.
-- **Gondolink has to be running.** Without it, the radio finds neither its station directory nor any other
-  internet address. DAB, FM, CD and the like are not affected.
+- **Gondolink has to be running** for its folder, your stations and your own music. Without it, the radio falls back
+  to the second DNS server and shows the manufacturer's directory as usual. The folder returns once Gondolink is
+  running again and the menu is reloaded, for example by switching to DAB and back. Tested on a Kenwood M-7000S.
 - **One radio at a time:** Gondolink controls the one that last played one of its stations.
 - Up to 100 stations, 100 podcasts and 500 songs per list.
 - Internet radio and podcasts share the same presets on the radio, so podcasts have no ☆.
