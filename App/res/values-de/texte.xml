@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="sendername">Handy</string>
+  <string name="sucht">Suche Gondolink …</string>
+  <string name="nicht_gefunden">Gondolink nicht gefunden. Ist das Handy im Heim-WLAN? Sonst trag seine Adresse ein, zum Beispiel 192.168.1.50.</string>
+  <string name="kein_wlan">Das Handy ist nicht im WLAN.</string>
+  <string name="antwortet_nicht">Gondolink antwortet nicht.</string>
+  <string name="adresse">Adresse (leer = suchen)</string>
+  <string name="nochmal">Noch einmal versuchen</string>
+  <string name="keine_erlaubnis">Ohne diese Erlaubnis kommt kein Ton am Radio an.</string>
+  <string name="abgebrochen">Die Übertragung ist abgebrochen: %s</string>
+  <string name="nicht_eingetragen">Gondolink hat das Handy nicht als Sender übernommen. Ist die Liste voll?</string>
+  <string name="radio_weg">Das Radio spielt etwas anderes, deshalb wurde das Senden beendet.</string>
+  <string name="kanal">Wiedergabe am Radio</string>
+  <string name="meldung">Der Ton deines Handys geht ans Radio</string>
+  <string name="beenden">Beenden</string>
+  <string name="zurueck">Voriges Lied</string>
+  <string name="pause">Pause</string>
+  <string name="weiter">Abspielen</string>
+  <string name="naechstes">Nächstes Lied</string>
+</resources>

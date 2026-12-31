@@ -40,6 +40,24 @@ To the radio, music from the NAS or from your phone is just another station, an 
 - **Podcasts:** the radio fetches an episode itself. After a pause or a jump, the ESP32 passes it on from the right
   position, because the radio cannot do that with internet streams.
 
+## The Android app
+
+The app (`App/`) turns the phone into another small radio station. Gondolink itself needs no change for it.
+
+1. **Capture:** Android lets an app record what other apps play (`AudioPlaybackCapture`), once you allow it. Every app
+   can forbid this for itself. The recording happens before the volume control, so the phone can be muted.
+2. **Station:** the app converts the audio to MP3 (256 kbit/s) and offers it at `http://<phone>:8020/handy.mp3`, only
+   while it is sending. Like everything here, this address has no password and is meant for the home network.
+3. **Selecting:** the app adds the phone to Gondolink's station list and tells Gondolink to select it, in the same way
+   as the web page does. The radio then fetches the stream directly from the phone. It gets 3 seconds in advance,
+   which is why the sound is late.
+
+There is one entry for all phones, and it always leads to the phone that started last.
+
+**The interface** is the web page of the ESP32. The app fetches the start page and "This device" itself and appends its
+own scripts from `App/assets/`. The page "Phone audio" exists only in the app, which builds it from the header and
+player of another page. New functions of the web page therefore appear in the app without an update.
+
 ## Remote control
 
 Gondolink controls the radio through FSAPI, the interface on port 80 that the manufacturer's app uses too. The

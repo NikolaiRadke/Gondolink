@@ -5,6 +5,7 @@
 *.png binary
 *.jpg binary
 *.bin binary
+*.jar binary
 
 # Generated from Gondolink/web by bauen.py
 Gondolink/bild.h linguist-generated=true
