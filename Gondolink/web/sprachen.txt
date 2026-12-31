@@ -16,6 +16,10 @@ Klang | Sound | Sonido | Son | Suono
 Schlummertimer in Minuten | Sleep timer in minutes | Temporizador en minutos | Minuterie en minutes | Timer in minuti
 Noch {} min | {} min left | Quedan {} min | Encore {} min | Ancora {} min
 Aus | Off | No | Non | No
+Wiederholen: {} | Repeat: {} | Repetir: {} | Répéter : {} | Ripeti: {}
+aus | off | no | non | no
+ganze Liste | whole list | toda la lista | toute la liste | tutta la lista
+ein Lied | one song | una canción | un titre | un brano
 Lautstärke | Volume | Volumen | Volume | Volume
 zuletzt: {} | last heard: {} | último: {} | dernier : {} | ultimo: {}
 Suchlauf | Scan | Búsqueda | Recherche | Ricerca

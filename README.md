@@ -17,7 +17,7 @@ ESP32 in your home network. The radio itself stays unchanged and works as before
 | | |
 |---|---|
 | **Internet radio** | Your own station list with logos, on the radio's display and in the browser. The manufacturer's directory stays available |
-| **Music from NAS** | Browse and search any media server (UPnP/DLNA) in your network and play the MP3s on the radio, with cover |
+| **Music from NAS** | Browse and search any media server (UPnP/DLNA) in your network and play the MP3s on the radio, with cover and repeat |
 | **This device** | Play MP3 files straight from your phone or computer |
 | **Podcasts** | Search, subscribe, pause and skip |
 | **DAB and FM** | Station list, frequency, scan and the radio's presets |
