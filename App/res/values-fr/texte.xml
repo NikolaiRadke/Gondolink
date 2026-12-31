@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="sendername">Téléphone</string>
+  <string name="sucht">Recherche de Gondolink …</string>
+  <string name="nicht_gefunden">Gondolink est introuvable. Le téléphone est-il sur le Wi-Fi de la maison ? Sinon, saisis son adresse, par exemple 192.168.1.50.</string>
+  <string name="kein_wlan">Le téléphone n’est pas sur le Wi-Fi.</string>
+  <string name="antwortet_nicht">Gondolink ne répond pas.</string>
+  <string name="adresse">Adresse (vide = rechercher)</string>
+  <string name="nochmal">Réessayer</string>
+  <string name="keine_erlaubnis">Sans cette autorisation, aucun son n’arrive à la radio.</string>
+  <string name="abgebrochen">La transmission a été interrompue : %s</string>
+  <string name="nicht_eingetragen">Gondolink n’a pas accepté le téléphone comme station. La liste est-elle pleine ?</string>
+  <string name="radio_weg">La radio joue autre chose, l’envoi est donc terminé.</string>
+  <string name="kanal">Lecture à la radio</string>
+  <string name="meldung">Le son du téléphone va à la radio</string>
+  <string name="beenden">Arrêter</string>
+  <string name="zurueck">Titre précédent</string>
+  <string name="pause">Pause</string>
+  <string name="weiter">Lecture</string>
+  <string name="naechstes">Titre suivant</string>
+</resources>

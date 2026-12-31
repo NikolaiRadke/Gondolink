@@ -9,6 +9,7 @@ radios with the Frontier chip **Venice X**, with title and picture on the radio'
 ESP32 in your home network. The radio itself stays unchanged and works as before, Gondolink only adds to it.
 
 🆕 What's new?  
+* **31.12.2026** An Android app that sends the audio of your phone to the radio.
 * **28.12.2026** Gondolink moves to GitHub with **V0.9.0**.
       -- More news? Check the [newsblog](https://github.com/NikolaiRadke/Gondolink/blob/main/NEWS.md).  
 
@@ -19,6 +20,7 @@ ESP32 in your home network. The radio itself stays unchanged and works as before
 | **Internet radio** | Your own station list with logos, on the radio's display and in the browser. The manufacturer's directory stays available |
 | **Music from NAS** | Browse and search any media server (UPnP/DLNA) in your network and play the MP3s on the radio, with cover and repeat |
 | **This device** | Play MP3 files straight from your phone or computer |
+| **Phone audio** | With the [Android app](#android-app), the radio plays what you hear on your phone |
 | **Podcasts** | Search, subscribe, pause and skip |
 | **DAB and FM** | Station list, frequency, scan and the radio's presets |
 | **Other sources** | Start and control CD, USB, Bluetooth, AUX and whatever else your radio offers |
@@ -117,6 +119,32 @@ radio, your stations are in the folder **Gondolink** at the top of the internet 
 
 The search uses [fyyd.de](https://fyyd.de). The podcasts built into the radio keep working too.
 
+## Android app
+
+<img src="docs/gondolink/11_phone_audio.png" alt="Phone audio" width="320">
+
+The app shows the same web interface and adds what a browser cannot do. It is optional, everything else works in the
+browser as before.
+
+- **Phone audio:** the radio plays what you hear on your phone, for example from a music app. Tap *Send to radio*,
+  allow the capture and start your music. The phone itself can stay silent.
+- **Finds Gondolink** in your Wi-Fi by itself.
+- **Volume keys** control the radio while the app is open.
+- **This device** has its buttons on the lock screen.
+
+It needs Android 10 or later and is tested on a Pixel 8a with a Kenwood M-7000S. There is no ready-made file to
+install yet, [building it](App/README.md) takes one command.
+
+**Good to know**
+
+- The sound arrives about 3 seconds late, also after *pause* or *next song*. So it is not suited for videos.
+- The radio shows the station name "Phone", but no titles and covers yet.
+- Some apps do not allow their audio to be captured. The radio then stays silent.
+- If the radio plays something else for a minute, the app stops sending. If a second phone starts sending, it takes
+  over.
+- Nothing is recorded or stored. The app is meant for listening privately at home. Please check whether the terms of
+  your music service allow this kind of playback.
+
 ## Limits
 
 - **MP3 only** for your own music and stations. The ESP32 passes the music on, it cannot convert it.
@@ -142,6 +170,7 @@ The search uses [fyyd.de](https://fyyd.de). The podcasts built into the radio ke
 | `Gondolink/tls.h` | Fast HTTPS server for the radio |
 | `Gondolink/wlan.h` | Wi-Fi setup and reset button |
 | `Gondolink/web/` | Source of the web pages, texts and pictures |
+| `App/` | The Android app, see its [README](App/README.md) |
 | `tools/zertifikat.py` | Creates your own certificate |
 
 After changing anything in `Gondolink/web/`, run `python3 Gondolink/web/bauen.py` and upload the sketch again. It
@@ -166,6 +195,8 @@ Gondolink is free and open source. If you like it, a coffee keeps it going:
 ## Credits and license
 
 - **Gondolink:** Nikolai Radke, [monstermaker.de](https://www.monstermaker.de)
+- **MP3 encoder of the Android app:** [jump3r](https://repo1.maven.org/maven2/de/sciss/jump3r/1.0.5/), LAME in
+  Java (LGPL-2.1-or-later, see [App/lib](App/lib/README.md))
 - **Banner lettering:** outlines from [Inter](https://rsms.me/inter/) (SIL Open Font License)
 - **Station search and logos:** [Radio Browser](https://www.radio-browser.info)
 - **Podcast search:** [fyyd.de](https://fyyd.de)
