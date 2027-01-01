@@ -209,6 +209,11 @@ Speicher voll | storage full | memoria llena | mémoire pleine | memoria piena
 Die Senderliste ist voll | The station list is full | La lista de emisoras está llena | La liste des stations est pleine | L'elenco delle stazioni è pieno
 Die Datei partitions.csv fehlt im Sketch | The file partitions.csv is missing from the sketch | Falta el archivo partitions.csv en el sketch | Le fichier partitions.csv manque dans le sketch | Manca il file partitions.csv nello sketch
 [info]
+Radios | Radios | Radios | Radios | Radio
+Welches Radio die Webseite steuert, wählst du auf der Startseite. Ein entferntes kommt von selbst zurück, sobald es wieder einen Sender aus dem Ordner „Gondolink“ spielt. | You choose which radio the website controls on the home page. A removed radio comes back by itself as soon as it plays a station from the “Gondolink” folder again. | Qué radio controla la página web se elige en la página de inicio. Una radio eliminada vuelve sola en cuanto reproduce de nuevo una emisora de la carpeta «Gondolink». | La radio commandée par le site se choisit sur la page d'accueil. Une radio supprimée revient d'elle-même dès qu'elle relance une station du dossier « Gondolink ». | La radio controllata dal sito si sceglie nella pagina iniziale. Una radio rimossa torna da sola appena riproduce di nuovo una stazione della cartella “Gondolink”.
+Entfernen | Remove | Eliminar | Supprimer | Rimuovi
+Entfernen: {} | Remove: {} | Eliminar: {} | Supprimer : {} | Rimuovi: {}
+{} entfernen? | Remove {}? | ¿Eliminar {}? | Supprimer {} ? | Rimuovere {}?
 Radio einstellen | Radio settings | Ajustes de la radio | Réglages de la radio | Impostazioni della radio
 Sprache am Radio | Language on the radio | Idioma de la radio | Langue de la radio | Lingua della radio
 Am Radio ist es {} Uhr. | The radio's clock shows {}. | El reloj de la radio marca las {}. | L'horloge de la radio indique {}. | L'orologio della radio segna le {}.

@@ -183,7 +183,7 @@ bool weiterreichenVersuch(httpd_req_t* r) {
     if (millis() - wachSeit > 5000) { wachHalten(); wachSeit = millis(); }
     return !gestoert;
   };
-  uint32_t erstes = 0, start = millis(), lauf; { std::lock_guard<std::mutex> s(nasSperre); lauf = nasLauf; }
+  uint32_t erstes = 0, start = millis(), lauf; { std::lock_guard<std::mutex> s(nasSperre); lauf = radio()->lauf; }
   Antwort w; std::vector<std::string> da; size_t summe = 0; bool laufend = false;
   Mitleser m; bool dazu = oben;
   auto ordnen = [&] {
@@ -217,11 +217,11 @@ bool weiterreichenVersuch(httpd_req_t* r) {
     for (auto& t : da) m.lesen(t);
     {  // das Radio meldet erst nach dem letzten Stück, dass die Liste da ist
       std::lock_guard<std::mutex> s(nasSperre);
-      const char* p = strstr(r->uri, "?p="); size_t n = m.arten.size(), ab = (p ? std::max(atoi(p + 3), 1) - 1 : 0) * menueStueck;
-      if (!p) { menueArten = m.arten; menueStueck = n > 20 ? n - (n % 10 == 1) : 0; }  // ohne den letzten Eintrag, das ist die Liste selbst
-      else if (menueStueck && !menueArten.empty() && ab < 8000) {
-        n = std::min(n, menueStueck); if (menueArten.size() < ab + n) menueArten.resize(ab + n, '?');
-        menueArten.replace(ab, n, m.arten, 0, n);
+      const char* p = strstr(r->uri, "?p="); size_t n = m.arten.size(), ab = (p ? std::max(atoi(p + 3), 1) - 1 : 0) * radio()->menueStueck;
+      if (!p) { radio()->menueArten = m.arten; radio()->menueStueck = n > 20 ? n - (n % 10 == 1) : 0; }  // ohne den letzten Eintrag, das ist die Liste selbst
+      else if (radio()->menueStueck && !radio()->menueArten.empty() && ab < 8000) {
+        n = std::min(n, radio()->menueStueck); if (radio()->menueArten.size() < ab + n) radio()->menueArten.resize(ab + n, '?');
+        radio()->menueArten.replace(ab, n, m.arten, 0, n);
       }
     }
     for (auto& t : da) senden(t);

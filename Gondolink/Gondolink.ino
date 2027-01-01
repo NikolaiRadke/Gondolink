@@ -88,17 +88,23 @@ esp_err_t anfrage(httpd_req_t* r) {
   tlsStill(httpd_req_to_sockfd(r), false);
   merken("https %s", r->uri);
   String pfad = r->uri;
-  std::string a;
+  std::string a, ip = gegenstelle(httpd_req_to_sockfd(r));
+  { std::lock_guard<std::mutex> s(nasSperre); meinRadio = radioMitIp(ip); if (!meinRadio) meinRadio = &unbekannt; }
   if (pfad.startsWith("/frontiersmart/radio/")) {
-    int ende = pfad.indexOf('/', 21), id, ersatz; bool eigene = false, bekannt = false;
+    int ende = pfad.indexOf('/', 21), id, ersatz; bool bekannt = false; std::string wo;
     if (ende < 0) ende = pfad.length();
     id = ende == 25 ? pfad.substring(21, 25).toInt() : 0;  // Sender aus dem echten Verzeichnis haben längere Nummern
-    { std::lock_guard<std::mutex> s(nasSperre); ersatz = ersatzSender; }
+    { std::lock_guard<std::mutex> s(nasSperre); ersatz = radio()->ersatzSender; }
     if (ersatz && ersatz != id) { merken("stattdessen Sender %d", ersatz); id = ersatz; pfad = pfad.substring(0, 21) + String(id) + pfad.substring(ende); }
-    { std::lock_guard<std::mutex> s(sperre); for (auto& e : sender) if (e.id == id) { bekannt = true; eigene = istEigen(e.url); } }
+    { std::lock_guard<std::mutex> s(sperre); for (auto& e : sender) if (e.id == id) { bekannt = true; wo = e.url; } }
     if (pfad.endsWith("/play")) {
-      radioMerken(gegenstelle(httpd_req_to_sockfd(r)), "");
-      std::lock_guard<std::mutex> s(nasSperre); abrufe++; abrufId = id; fremderSender = !bekannt; if (bekannt && !eigene) letzterSender = id;
+      if (meinRadio == &unbekannt && (bekannt || !radiosZahl())) if (Radio* neu = radioAnlegen(ip)) meinRadio = neu;
+      std::lock_guard<std::mutex> s(nasSperre); Radio& x = *radio();
+      x.abrufe++; x.abrufId = id; x.fremderSender = !bekannt; if (bekannt && !istEigen(wo)) x.letzterSender = id;
+      if (istEigen(wo) && x.nr && !(x.verloren && millis() - x.verloren < 10000)) {  // jemand hat die eigene Musik am Radio selbst gewählt
+        (istNas(wo) ? nasRadio : folgeRadio) = &x;
+        if (istNas(wo) || folgeHier) stromNehmen(&x);
+      }
     }
   }
   { std::string b = nasBild(); std::lock_guard<std::mutex> s(sperre); nasBildPfad = b; a = antwort(pfad.c_str()); }
@@ -187,13 +193,14 @@ esp_err_t webAnfrage(httpd_req_t* r) {
     bildSenden(r, pfad.substring(6, 10).toInt());
   } else if (pfad.startsWith("/nas/")) {
     nasBildSenden(r, strtoul(r->uri + 5, nullptr, 16));
-  } else if (pfad == "/sender" || pfad == "/zustand" || pfad == "/protokoll" || pfad == "/nas" || pfad == "/radio" || pfad == "/radio?mehr" || pfad == "/start" || pfad.startsWith("/zuspiel?") || pfad == "/mediaserver" || pfad == "/podcasts" || pfad == "/ukwnamen" || pfad == "/folge") {
+  } else if (pfad == "/sender" || pfad == "/zustand" || pfad == "/protokoll" || pfad == "/nas" || pfad == "/radio" || pfad == "/radio?mehr" || pfad == "/start" || pfad.startsWith("/zuspiel?") || pfad == "/mediaserver" || pfad == "/podcasts" || pfad == "/ukwnamen" || pfad == "/folge" || pfad == "/radios") {
     if (pfad == "/sender") { std::lock_guard<std::mutex> s(sperre); a = alsText(true); }
     else if (pfad == "/nas") a = nasZustand();
+    else if (pfad == "/radios") a = radiosText();
     else if (pfad.startsWith("/radio")) a = radioZustand(pfad != "/radio");
     else if (pfad == "/start") a = startAngaben();
     else if (pfad == "/podcasts") a = dateiLesen("/podcasts.txt");
-    else if (pfad == "/ukwnamen") a = dateiLesen(UKW_NAMEN);
+    else if (pfad == "/ukwnamen") a = dateiLesen(ukwNamen().c_str());
     else if (pfad == "/folge") { std::lock_guard<std::mutex> s(sperre); a = folge; }
     else if (pfad.startsWith("/zuspiel?")) a = stromZustand(r->uri + 9);
     else if (pfad == "/mediaserver") a = geraeteSuchen(MEDIASERVER);
@@ -414,7 +421,7 @@ esp_err_t webFolge(httpd_req_t* r) {
     folge = t;
     for (auto& e : sender) if (istPodcast(e.url)) a = std::to_string(e.id) + (e.bild && vorher == folgeFeld(F_PODCAST_ID) ? "\t1" : "\t0");
   }
-  { std::lock_guard<std::mutex> s(nasSperre); folgeNeu = true; folgeVorn(); nasLauf++; }
+  { std::lock_guard<std::mutex> s(nasSperre); folgeNeu = true; folgeVorn(); folgeRadio->lauf++; }
   dateiSchreiben("/folge.txt", t);
   return httpd_resp_sendstr(r, a.c_str());
 }
@@ -434,7 +441,7 @@ esp_err_t webNasListe(httpd_req_t* r) {
   }
   if (r->content_len > p.platz()) return httpd_resp_send_err(r, HTTPD_400_BAD_REQUEST, "Liste zu lang");
   if (!nasSenderAnlegen()) return httpd_resp_send_err(r, HTTPD_500_INTERNAL_SERVER_ERROR, "Die Senderliste ist voll");
-  { std::lock_guard<std::mutex> s(nasSperre); stromWeg(); nasStellen.clear(); nasWaehlen(0); nasLauf++; nasJetzt = nasNaechstes = {}; nasVorbereiten = -1; }
+  { std::lock_guard<std::mutex> s(nasSperre); stromWeg(); nasStellen.clear(); nasWaehlen(0); nasRadio->lauf++; nasJetzt = nasNaechstes = {}; nasVorbereiten = -1; }
   size_t da = 0, zeilen = 0; char letztes = 0;
   while (da < r->content_len) {
     int n = httpd_req_recv(r, t, std::min(sizeof(t), r->content_len - da));
@@ -578,6 +585,9 @@ void senderLaden() {
   folge = dateiLesen("/folge.txt");
 }
 
+// Jede Anfrage gilt dem Radio, das in diesem Browser ausgewählt ist
+template <esp_err_t (*Seite)(httpd_req_t*)> esp_err_t mitRadio(httpd_req_t* r) { meinRadio = radioDesBrowsers(r); return Seite(r); }
+
 void weboberflaecheStart() {
   httpd_config_t c = HTTPD_DEFAULT_CONFIG();
   c.ctrl_port = 32770; c.stack_size = 12288; c.core_id = KERN_WEB; c.task_priority = 5;
@@ -587,18 +597,18 @@ void weboberflaecheStart() {
   httpd_handle_t h = nullptr;
   esp_err_t e = httpd_start(&h, &c);
   httpd_uri_t holen = {}, legen = {};
-  holen.uri = "/*"; holen.method = HTTP_GET; holen.handler = webAnfrage;
+  holen.uri = "/*"; holen.method = HTTP_GET; holen.handler = mitRadio<webAnfrage>;
   if (e == ESP_OK) {
     httpd_register_uri_handler(h, &holen);
     legen.method = HTTP_POST;
     legen.uri = "/sender"; legen.handler = webSpeichern; httpd_register_uri_handler(h, &legen);
     legen.uri = "/bild/*"; legen.handler = webBild; httpd_register_uri_handler(h, &legen);
     legen.uri = "/cover"; legen.handler = webCover; httpd_register_uri_handler(h, &legen);
-    legen.uri = "/nas"; legen.handler = webNas; httpd_register_uri_handler(h, &legen);
-    legen.uri = "/nasliste"; legen.handler = webNasListe; httpd_register_uri_handler(h, &legen);
-    legen.uri = "/meine"; legen.handler = webMeine; httpd_register_uri_handler(h, &legen);
+    legen.uri = "/nas"; legen.handler = mitRadio<webNas>; httpd_register_uri_handler(h, &legen);
+    legen.uri = "/nasliste"; legen.handler = mitRadio<webNasListe>; httpd_register_uri_handler(h, &legen);
+    legen.uri = "/meine"; legen.handler = mitRadio<webMeine>; httpd_register_uri_handler(h, &legen);
     legen.uri = "/podcasts"; legen.handler = webPodcasts; httpd_register_uri_handler(h, &legen);
-    legen.uri = "/folge"; legen.handler = webFolge; httpd_register_uri_handler(h, &legen);
+    legen.uri = "/folge"; legen.handler = mitRadio<webFolge>; httpd_register_uri_handler(h, &legen);
     legen.uri = "/holen"; legen.handler = webHolen; httpd_register_uri_handler(h, &legen);
   }
   Serial.printf("Weboberfläche: http://%s/ (%s)\n", WiFi.localIP().toString().c_str(), esp_err_to_name(e));
@@ -781,15 +791,17 @@ void setup() {
   Serial.println(zustand().c_str());
 }
 
-// Den letzten Sender über einen Neustart retten
+// Den letzten Sender jedes Radios über einen Neustart retten
 void letztenSenderMerken() {
-  static int gemerkt = -1;
-  int id; { std::lock_guard<std::mutex> s(nasSperre); id = letzterSender; }
-  if (id == gemerkt) return;
-  Preferences p;
-  if (!p.begin("gondolink", false)) return;
-  if (gemerkt < 0 && !id) { id = p.getInt("letzter", 0); std::lock_guard<std::mutex> s(nasSperre); if (!letzterSender) letzterSender = id; }
-  else p.putInt("letzter", id);
-  p.end(); gemerkt = id;
+  for (auto& r : radios) {
+    int id, nr, gemerkt; { std::lock_guard<std::mutex> s(nasSperre); id = r.letzterSender; nr = r.nr; gemerkt = r.gemerkterSender; }
+    if (!nr || id == gemerkt) continue;
+    Preferences p; const std::string wo = senderSchluessel(nr);
+    if (!p.begin("gondolink", false)) return;
+    if (gemerkt < 0 && !id) id = p.getInt(wo.c_str(), 0); else p.putInt(wo.c_str(), id);
+    p.end();
+    std::lock_guard<std::mutex> s(nasSperre);
+    if (r.nr == nr) { if (!r.letzterSender) r.letzterSender = id; r.gemerkterSender = id; }
+  }
 }
-void loop() { knopfPruefen(); letztenSenderMerken(); tlsAufraeumen(); netzPruefen(); coverPruefen(); senderNachspeichern(); schlafenlegen(); delay(500); }
+void loop() { knopfPruefen(); letztenSenderMerken(); tlsAufraeumen(); netzPruefen(); coverPruefen(); senderNachspeichern(); radiosNachspeichern(); schlafenlegen(); delay(500); }
