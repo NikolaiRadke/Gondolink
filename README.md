@@ -55,7 +55,7 @@ All you need is Chrome or Edge on a computer.
 1. Download the image from the [latest release](../../releases/latest):
    - `Gondolink-V…-new.bin` for a new ESP32. It erases everything on it.
    - `Gondolink-V…-update.bin` if this image or the Arduino IDE already put Gondolink on it. Wi-Fi, stations and
-     lists stay.
+     lists stay. Coming from V0.9.0, upload once with the Arduino IDE instead, otherwise the history stays empty.
 2. Connect the ESP32 by USB and open [Espressif's web flasher](https://espressif.github.io/esptool-js/).
 3. Under *Program*, click *Connect* and choose the port. If it does not connect, hold the *BOOT* button meanwhile.
 4. Enter the flash address, **0x0** for the new image or **0x10000** for the update, and choose the file.
