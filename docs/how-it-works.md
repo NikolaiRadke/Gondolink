@@ -73,6 +73,8 @@ Measured on a Kenwood M-7000S:
   the frequency. It is replaced or removed when the preset is played somewhere else.
 - While the radio loads more of a long list, it answers `FS_NODE_BLOCKED` for 1 to 2 seconds.
 - After switching to internet radio, it starts its last station by itself.
+- Name, language and clock settings are the nodes `sys.info.friendlyName`, `sys.lang` and `sys.clock.*`. The choices come
+  from the radio's own lists. The info page shows only what the radio knows and reads every change back.
 
 ## Inside the ESP32
 

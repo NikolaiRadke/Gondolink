@@ -209,6 +209,20 @@ Speicher voll | storage full | memoria llena | mémoire pleine | memoria piena
 Die Senderliste ist voll | The station list is full | La lista de emisoras está llena | La liste des stations est pleine | L'elenco delle stazioni è pieno
 Die Datei partitions.csv fehlt im Sketch | The file partitions.csv is missing from the sketch | Falta el archivo partitions.csv en el sketch | Le fichier partitions.csv manque dans le sketch | Manca il file partitions.csv nello sketch
 [info]
+Radio einstellen | Radio settings | Ajustes de la radio | Réglages de la radio | Impostazioni della radio
+Sprache am Radio | Language on the radio | Idioma de la radio | Langue de la radio | Lingua della radio
+Am Radio ist es {} Uhr. | The radio's clock shows {}. | El reloj de la radio marca las {}. | L'horloge de la radio indique {}. | L'orologio della radio segna le {}.
+Uhr stellen über | Set clock from | Ajustar reloj por | Régler l'heure par | Regola orologio da
+Zeitzone | Time zone | Zona horaria | Fuseau horaire | Fuso orario
+Sommerzeit | Daylight saving time | Horario de verano | Heure d'été | Ora legale
+Anzeige | Display | Formato | Affichage | Formato
+24 Stunden | 24 hours | 24 horas | 24 heures | 24 ore
+12 Stunden | 12 hours | 12 horas | 12 heures | 12 ore
+UKW | FM | FM | FM | FM
+Internet | Internet | Internet | Internet | Internet
+gar nicht | not at all | no ajustar | ne pas régler | non regolare
+Speichern | Save | Guardar | Enregistrer | Salva
+Das Radio hat das nicht so übernommen. | The radio did not accept it that way. | La radio no lo ha aceptado así. | La radio ne l'a pas repris tel quel. | La radio non l'ha accettato così.
 Verlauf der letzten Tage | History of the last days | Historial de los últimos días | Historique des derniers jours | Cronologia degli ultimi giorni
 Noch nichts aufgezeichnet. | Nothing recorded yet. | Aún no hay nada registrado. | Rien d'enregistré pour l'instant. | Ancora nessuna registrazione.
 {} s nach dem Start | {} s after the start | {} s después del arranque | {} s après le démarrage | {} s dopo l'avvio
