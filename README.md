@@ -9,6 +9,8 @@ radios with the Frontier chip **Venice X**, with title and picture on the radio'
 ESP32 in your home network. The radio itself stays unchanged and works as before, Gondolink only adds to it.
 
 🆕 What's new?  
+* **01.01.2027** **V0.9.1** is the first [release](../../releases/latest), with a ready-made image for the ESP32. New: several
+  radios, radio settings, repeat and a history.
 * **31.12.2026** An Android app that sends the audio of your phone to the radio.
 * **28.12.2026** Gondolink moves to GitHub with **V0.9.0**.
       -- More news? Check the [newsblog](https://github.com/NikolaiRadke/Gondolink/blob/main/NEWS.md).  
@@ -45,6 +47,26 @@ The interface runs in any browser and is available in English, German, French, I
 Gondolink asks the radio for its sources, sound profiles and frequency range, so nothing is tied to one model.
 
 ## Flashing
+
+### With the ready-made image
+
+All you need is Chrome or Edge on a computer.
+
+1. Download the image from the [latest release](../../releases/latest):
+   - `Gondolink-V…-new.bin` for a new ESP32. It erases everything on it.
+   - `Gondolink-V…-update.bin` if this image or the Arduino IDE already put Gondolink on it. Wi-Fi, stations and
+     lists stay.
+2. Connect the ESP32 by USB and open [Espressif's web flasher](https://espressif.github.io/esptool-js/).
+3. Under *Program*, click *Connect* and choose the port. If it does not connect, hold the *BOOT* button meanwhile.
+4. Enter the flash address, **0x0** for the new image or **0x10000** for the update, and choose the file.
+5. Click *Program* and wait until it is done. Then unplug the ESP32 and plug it in again.
+
+**On the command line** with [esptool](https://github.com/espressif/esptool):
+
+    esptool --chip esp32 write-flash 0x0 Gondolink-V0.9.1-new.bin
+    esptool --chip esp32 write-flash 0x10000 Gondolink-V0.9.1-update.bin
+
+### With the Arduino IDE
 
 You need the [Arduino IDE](https://www.arduino.cc/en/software) with the
 [ESP32 boards by Espressif](https://docs.espressif.com/projects/arduino-esp32/en/latest/installing.html),
