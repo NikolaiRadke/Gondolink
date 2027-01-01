@@ -20,6 +20,7 @@
 #include "podcast.h"
 #include "ueber.h"
 #include "einrichten.h"
+#include "verlauf.h"
 #include <Preferences.h>
 
 // Spart rund 20 KB: Die Bibliotheken bringen eine Einrichtung über Bluetooth und lange Listen mit Fehlertexten mit, die hier niemand sieht.
@@ -37,6 +38,7 @@ std::string zustand();
 // ESP.getFreeHeap() zählt auch gut 40 KB Befehlsspeicher mit, die für Daten nicht taugen
 uint32_t freierSpeicher() { return heap_caps_get_free_size(MALLOC_CAP_8BIT); }
 void neustart(const char* anlass);
+esp_err_t verlaufSenden(httpd_req_t* r);
 // Die letzten Anfragen mit Zeitpunkt in Millisekunden, zu sehen unter /protokoll
 std::mutex protokollSperre;
 std::string anfragen[48]; unsigned anfragenZahl = 0;
@@ -198,6 +200,8 @@ esp_err_t webAnfrage(httpd_req_t* r) {
     else a = pfad == "/zustand" ? zustand() : anfragenText();
     httpd_resp_set_type(r, "text/plain; charset=utf-8");
     httpd_resp_send(r, a.data(), a.size());
+  } else if (pfad == "/verlauf") {
+    verlaufSenden(r);
   } else if (pfad.startsWith("/gemerkt?")) {  // wie /liste, aber so, wie das Radio sie zuletzt hergegeben hat.
     a = dateiLesen(listeDatei(pfad[9], std::to_string(pfad.substring(10).toInt())).c_str());
     httpd_resp_set_type(r, "text/plain; charset=utf-8");
@@ -679,7 +683,7 @@ void dnsAufgabe(void*) {
   }
 }
 
-// Fehlerprotokoll, übersteht einen Neustart (nicht das Ausstecken)
+// Zähler für /zustand, überstehen einen Neustart (nicht das Ausstecken, das übersteht nur der Verlauf)
 RTC_NOINIT_ATTR struct { uint32_t marke, neustarts, abbrueche, grund; char anlass[40]; } protokoll;
 
 std::string zustand() {
@@ -693,7 +697,26 @@ std::string zustand() {
   return t;
 }
 
+const char* startgrund() {
+  switch (esp_reset_reason()) {
+    case ESP_RST_POWERON: return "Strom eingesteckt oder Knopf EN";
+    case ESP_RST_SW: return "von selbst";
+    case ESP_RST_PANIC: return "Absturz";
+    case ESP_RST_INT_WDT: case ESP_RST_TASK_WDT: case ESP_RST_WDT: return "Programm hing";
+    case ESP_RST_BROWNOUT: return "Spannung zu niedrig";
+    default: return "unbekannt";
+  }
+}
+esp_err_t verlaufSenden(httpd_req_t* r) {  // stückweise, er kann größer sein als der freie Speicher
+  std::string t;
+  httpd_resp_set_type(r, "text/plain; charset=utf-8");
+  verlauf.ausgeben([&](const char* z) { t += z; if (t.size() > 1000) { httpd_resp_send_chunk(r, t.data(), t.size()); t.clear(); } });
+  if (!t.empty()) httpd_resp_send_chunk(r, t.data(), t.size());
+  return httpd_resp_send_chunk(r, nullptr, 0);
+}
+
 void neustart(const char* anlass) {
+  verlauf.melden("Neustart: %s", anlass);
   protokoll.neustarts++;
   strlcpy(protokoll.anlass, anlass, sizeof(protokoll.anlass));
   Serial.printf("Neustart: %s\n", anlass); delay(100);
@@ -703,14 +726,24 @@ void neustart(const char* anlass) {
 // WLAN weg: neu verbinden, nach 30 Sekunden neu starten.
 // Der DNS-Server antwortete bisher und dann 3 Minuten lang nicht mehr: ebenfalls neu starten.
 void netzPruefen() {
-  static uint32_t zuletztDa = 0, naechsterVersuch = 0;
-  uint32_t jetzt = millis();
-  if (WiFi.status() != WL_CONNECTED) {
+  static uint32_t zuletztDa = 0, naechsterVersuch = 0, gemeldet = protokoll.abbrueche;
+  static bool weg = false;
+  uint32_t jetzt = millis(), abbrueche = protokoll.abbrueche;
+  bool da = WiFi.status() == WL_CONNECTED;
+  if (!weg && (!da || abbrueche != gemeldet)) {  // der Zähler verrät auch Abbrüche, die schon wieder vorbei sind
+    weg = true;
+    if (protokoll.grund == WIFI_REASON_BEACON_TIMEOUT) verlauf.melden("WLAN weg, Router nicht mehr zu hören");
+    else if (protokoll.grund == WIFI_REASON_NO_AP_FOUND) verlauf.melden("WLAN weg, Heimnetz nicht gefunden");
+    else verlauf.melden("WLAN weg, Grund %lu", (unsigned long)protokoll.grund);
+  }
+  if (da && weg) { weg = false; gemeldet = abbrueche; verlauf.melden("WLAN wieder da nach %lu s", (unsigned long)(jetzt - zuletztDa) / 1000); }
+  if (!da) {
     if (jetzt - zuletztDa > 30000) neustart("kein WLAN");
     if ((int32_t)(jetzt - naechsterVersuch) >= 0) { WiFi.reconnect(); naechsterVersuch = jetzt + 10000; }
     return;
   }
   zuletztDa = jetzt;
+  verlauf.lebenszeichen(std::min<int>(-1, WiFi.RSSI()));
   // mit Vorzeichen, denn die DNS-Aufgabe auf dem anderen Kern kann den Wert gerade erneuert haben
   if (dnsAntwortet && (int32_t)(jetzt - letztesLebenszeichen) > 180000) neustart("Router antwortet nicht");
 }
@@ -720,6 +753,7 @@ void setup() {
   setCpuFrequencyMhz(160);  // vor dem WLAN, siehe wachHalten
   pinMode(KNOPF, INPUT_PULLUP);
   if (protokoll.marke != 0x56583031) { memset(&protokoll, 0, sizeof(protokoll)); protokoll.marke = 0x56583031; strcpy(protokoll.anlass, "-"); }
+  verlauf.beginnen(startgrund());
   WiFi.onEvent([](WiFiEvent_t, WiFiEventInfo_t i) {
     protokoll.abbrueche++; protokoll.grund = i.wifi_sta_disconnected.reason;
     Serial.printf("WLAN getrennt, Grund %d\n", i.wifi_sta_disconnected.reason);
@@ -737,6 +771,8 @@ void setup() {
     if (millis() > 60000) wlanEinrichten(true);
   }
   Serial.printf("\nAdresse für das Radio (DNS): %s\n", WiFi.localIP().toString().c_str());
+  verlauf.melden("Verbunden nach %lu s als %s", (unsigned long)millis() / 1000, WiFi.localIP().toString().c_str());
+  configTime(0, 0, "pool.ntp.org");  // Uhrzeit nur für den Verlauf, in UTC
   letztesLebenszeichen = millis();
   webserverStart();
   weboberflaecheStart();
