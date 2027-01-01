@@ -80,7 +80,10 @@ Measured on a Kenwood M-7000S:
 - **Power saving:** 15 seconds after the last request the radio part of the ESP32 sleeps between the router's
   beacons and the processor runs at 80 instead of 160 MHz.
 - **Memory:** one encrypted connection needs about 40 KB, so two at a time are avoided wherever possible.
-- **Flash:** `partitions.csv` gives the program 2.3 MB, 192 KB hold the current song list, the rest stations and
+- **Flash:** `partitions.csv` gives the program 2.25 MB, 64 KB hold the history, 192 KB the current song list, the rest stations and
   pictures. Wi-Fi credentials stay in the ESP32's own memory and never leave it.
+- **History:** `verlauf.h` records starts with their reason, Wi-Fi drops and a sign of life every 5 minutes. It survives
+  unplugging and covers about three days. The info page shows it, `/verlauf` is the plain text. Gondolink asks
+  `pool.ntp.org` for the time.
 - **Troubleshooting:** `/zustand` shows restarts, Wi-Fi drops and memory, `/protokoll` the last 48 events (both in
   German). Look through them before you post them in an issue, they contain addresses from your network.

@@ -38,6 +38,7 @@ void knopfPruefen() {
     ListenSpeicher().loeschen();
     Preferences g; if (g.begin("gondolink", false)) { g.clear(); g.end(); }
     LittleFS.format();
+    verlauf.loeschen();
   }
   Preferences p;
   if (p.begin("wlan", false)) { p.clear(); p.end(); }
@@ -64,6 +65,8 @@ esp_err_t einrichtungAnfrage(httpd_req_t* r) {
     if (!a.compare(0, 3, "da\t") && p == "/stand") wlanGelesen = true;
   } else if (p == "/") {
     return gepacktSenden(r, EINRICHTUNG);
+  } else if (p == "/verlauf") {
+    return verlaufSenden(r);
   } else if (p == "/symbol.svg") {
     return gepacktSenden(r, SYMBOL, "image/svg+xml");
   } else {  // jede andere Adresse führt zur Seite, so öffnen Telefone sie von selbst
@@ -80,12 +83,17 @@ esp_err_t einrichtungAnfrage(httpd_req_t* r) {
 void wlanEinrichten(bool bekannt) {
   Serial.printf("\nEinrichtung: WLAN „%s“, Kennwort „%s“\n", EINRICHTUNG_NAME, EINRICHTUNG_SCHLUESSEL);
   WiFi.disconnect(); WiFi.mode(WIFI_AP_STA); WiFi.setSleep(false);
-  int n = WiFi.scanNetworks();
+  int n = WiFi.scanNetworks(), heim = 0;
+  std::string daheim = wlanLaden().name;
   for (int i = 0; i < n; i++) {  // stärkstes zuerst, jedes nur einmal
     std::string name = WiFi.SSID(i).c_str();
+    if (bekannt && !heim && name == daheim) heim = WiFi.RSSI(i);
     if (!name.empty() && name.find('\n') == std::string::npos && ("\n" + wlanNetze).find("\n" + name + "\n") == std::string::npos) wlanNetze += name + "\n";
   }
   WiFi.scanDelete();
+  if (!bekannt) verlauf.melden("Eigenes WLAN offen, kein Heimnetz bekannt");
+  else if (heim) verlauf.melden("Eigenes WLAN offen, Heimnetz mit %d dBm", heim);
+  else verlauf.melden("Eigenes WLAN offen, Heimnetz fehlt");
   WiFi.softAP(EINRICHTUNG_NAME, EINRICHTUNG_SCHLUESSEL);
   httpd_config_t c = HTTPD_DEFAULT_CONFIG();
   c.stack_size = 8192; c.lru_purge_enable = true; c.uri_match_fn = httpd_uri_match_wildcard;
@@ -99,7 +107,7 @@ void wlanEinrichten(bool bekannt) {
   uint8_t p[600]; uint32_t versuch = millis(), beginn = 0, fertig = 0, gelesen = 0;
   Wlan w; bool nebenbei = false;  // Versuch mit dem bekannten WLAN, davon erfährt die Seite nichts
   for (;;) {
-    knopfPruefen();
+    knopfPruefen(); verlauf.lebenszeichen(0);
     sockaddr_in von; socklen_t l = sizeof(von);
     int k = recvfrom(dns, p, sizeof(p), 0, (sockaddr*)&von, &l);
     IPAddress ip = WiFi.softAPIP(); uint8_t eigene[4] = {ip[0], ip[1], ip[2], ip[3]};

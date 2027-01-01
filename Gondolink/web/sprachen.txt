@@ -209,6 +209,28 @@ Speicher voll | storage full | memoria llena | mémoire pleine | memoria piena
 Die Senderliste ist voll | The station list is full | La lista de emisoras está llena | La liste des stations est pleine | L'elenco delle stazioni è pieno
 Die Datei partitions.csv fehlt im Sketch | The file partitions.csv is missing from the sketch | Falta el archivo partitions.csv en el sketch | Le fichier partitions.csv manque dans le sketch | Manca il file partitions.csv nello sketch
 [info]
+Verlauf der letzten Tage | History of the last days | Historial de los últimos días | Historique des derniers jours | Cronologia degli ultimi giorni
+Noch nichts aufgezeichnet. | Nothing recorded yet. | Aún no hay nada registrado. | Rien d'enregistré pour l'instant. | Ancora nessuna registrazione.
+{} s nach dem Start | {} s after the start | {} s después del arranque | {} s après le démarrage | {} s dopo l'avvio
+Start: {}, {} mal hintereinander | Start: {}, {} times in a row | Arranque: {}, {} veces seguidas | Démarrage : {}, {} fois de suite | Avvio: {}, {} volte di seguito
+Start: {} | Start: {} | Arranque: {} | Démarrage : {} | Avvio: {}
+Strom eingesteckt oder Knopf EN | plugged in or EN button | conectado a la corriente o botón EN | branché ou bouton EN | collegato alla corrente o pulsante EN
+von selbst | by itself | por sí mismo | de lui-même | da solo
+Absturz | crash | fallo del programa | plantage | arresto anomalo
+Programm hing | program got stuck | el programa se bloqueó | programme bloqué | programma bloccato
+Spannung zu niedrig | voltage too low | tensión demasiado baja | tension trop basse | tensione troppo bassa
+unbekannt | unknown | desconocido | inconnu | sconosciuto
+Neustart: {} | Restart: {} | Reinicio: {} | Redémarrage : {} | Riavvio: {}
+Verbunden nach {} s als {} | Connected after {} s as {} | Conectado tras {} s como {} | Connecté après {} s en tant que {} | Connesso dopo {} s come {}
+WLAN weg, Router nicht mehr zu hören | Wi-Fi lost, router out of earshot | Wifi perdido, ya no se recibe el router | Wi-Fi perdu, box hors de portée | Wi-Fi perso, router non più ricevuto
+WLAN weg, Heimnetz nicht gefunden | Wi-Fi lost, home network not found | Wifi perdido, red doméstica no encontrada | Wi-Fi perdu, réseau domestique introuvable | Wi-Fi perso, rete domestica non trovata
+WLAN weg, Grund {} | Wi-Fi lost, reason {} | Wifi perdido, motivo {} | Wi-Fi perdu, raison {} | Wi-Fi perso, motivo {}
+WLAN wieder da nach {} s | Wi-Fi back after {} s | Wifi recuperado tras {} s | Wi-Fi rétabli après {} s | Wi-Fi tornato dopo {} s
+Eigenes WLAN offen, Heimnetz mit {} dBm | Own Wi-Fi open, home network at {} dBm | Wifi propio abierto, red doméstica con {} dBm | Wi-Fi propre ouvert, réseau domestique à {} dBm | Wi-Fi proprio aperto, rete domestica a {} dBm
+Eigenes WLAN offen, Heimnetz fehlt | Own Wi-Fi open, home network missing | Wifi propio abierto, falta la red doméstica | Wi-Fi propre ouvert, réseau domestique absent | Wi-Fi proprio aperto, rete domestica assente
+Eigenes WLAN offen, kein Heimnetz bekannt | Own Wi-Fi open, no home network known | Wifi propio abierto, ninguna red doméstica conocida | Wi-Fi propre ouvert, aucun réseau domestique connu | Wi-Fi proprio aperto, nessuna rete domestica nota
+Lief {} min ohne Auffälligkeit, Empfang {} bis {} dBm, freier Speicher mindestens {} KB | Ran {} min without incident, signal {} to {} dBm, free memory at least {} KB | Funcionó {} min sin incidencias, señal de {} a {} dBm, memoria libre mínima {} KB | A fonctionné {} min sans incident, signal de {} à {} dBm, mémoire libre d'au moins {} Ko | Attivo {} min senza anomalie, segnale da {} a {} dBm, memoria libera almeno {} KB
+Lief {} min im eigenen WLAN, Heimnetz nicht erreichbar | Ran {} min on its own Wi-Fi, home network unreachable | Funcionó {} min con su propio wifi, red doméstica inaccesible | A fonctionné {} min sur son propre Wi-Fi, réseau domestique injoignable | Attivo {} min sul proprio Wi-Fi, rete domestica irraggiungibile
 Läuft seit {} s | Running for {} s | En marcha desde hace {} s | En marche depuis {} s | Attivo da {} s
 Letzter Startgrund: {} | Last start reason: {} | Motivo del último arranque: {} | Raison du dernier démarrage : {} | Motivo dell'ultimo avvio: {}
 Selbst neu gestartet: {}, zuletzt wegen: {} | Restarted itself: {}, last reason: {} | Reinicios propios: {}, último motivo: {} | Redémarrages automatiques : {}, dernière raison : {} | Riavvii automatici: {}, ultimo motivo: {}

@@ -1,9 +1,10 @@
 # Name,   Type, SubType, Offset,  Size
-# 2,3 MB fürs Programm statt 1,25 und 192 KB für die Liste der Lieder vom NAS.
+# 2,25 MB fürs Programm statt 1,25, 64 KB für den Verlauf (verlauf.h) und 192 KB für die Liste der Lieder vom NAS.
 # Der Speicher für Sender und Logos (spiffs) liegt wie bisher bei 0x290000.
 nvs,      data, nvs,     0x9000,  0x5000,
 otadata,  data, ota,     0xe000,  0x2000,
-app0,     app,  ota_0,   0x10000, 0x250000,
+app0,     app,  ota_0,   0x10000, 0x240000,
+verlauf,  data, 0x41,    0x250000,0x10000,
 lieder,   data, 0x40,    0x260000,0x30000,
 spiffs,   data, spiffs,  0x290000,0x160000,
 coredump, data, coredump,0x3F0000,0x10000,
