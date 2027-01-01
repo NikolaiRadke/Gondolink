@@ -39,6 +39,7 @@ The interface runs in any browser and is available in English, German, French, I
 | Radio | Status |
 |---|---|
 | Kenwood M-7000S | tested, everything here was developed with it |
+| Pure Elan Connect+ | works: stations, music from NAS with title and cover, presets, and side by side with the Kenwood |
 | Others | should work, not tested yet. Please [tell me](../../issues) how it went |
 
 Gondolink asks the radio for its sources, sound profiles and frequency range, so nothing is tied to one model.
