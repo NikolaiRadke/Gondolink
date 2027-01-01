@@ -8,6 +8,7 @@ button,input{font:inherit;color:inherit;border:1px solid var(--r);border-radius:
 #v{background:var(--k);border:1px solid var(--r);border-radius:10px;margin-top:1.4em}#v a{border-radius:9px;display:block;padding:12px;color:var(--a);overflow-wrap:anywhere}#v a+a{border-top:1px solid var(--r)}#v small{display:block;color:var(--l)}#v a,#v small{text-decoration:none}#v span{text-decoration:underline}
 dl{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;margin:0;background:var(--k);border:1px solid var(--r);border-radius:10px;padding:12px}dt{color:var(--l)}dt:has(+dt){grid-column:1/-1;color:var(--t);font-weight:600}dd+dt:has(+dt){margin-top:8px}dd{margin:0;text-align:right;overflow-wrap:anywhere}
 details{margin:1em 0}summary{cursor:pointer;color:var(--a)}pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;color:var(--l)}#sp{margin-left:8px}
+#es label{display:grid;grid-template-columns:2fr 3fr;align-items:center;gap:12px;padding:6px 0}#es select,#es input{min-width:0}#es [type=checkbox]{width:24px;min-height:24px;margin:9px 0;accent-color:var(--a)}#es p{margin:8px 0;color:var(--l)}#es form label{grid-template-columns:auto 1fr auto}
 h2{font-size:1.1rem;margin:1.4em 0 .5em}select{font:inherit;color:inherit;border:1px solid var(--r);border-radius:8px;background:var(--k);min-height:42px;padding:0 12px}
 </style></head><body><main>@@KOPF@@
 <h1>Über Gondolink</h1>
@@ -16,7 +17,8 @@ h2{font-size:1.1rem;margin:1.4em 0 .5em}select{font:inherit;color:inherit;border
 <div id="v"><a class="kn" href="https://www.monstermaker.de" target="_blank" rel="noopener"><small>Webseite</small><span>www.monstermaker.de</span></a>
 <a class="kn" href="https://github.com/NikolaiRadke/Gondolink" target="_blank" rel="noopener"><small>Projekt auf GitHub</small><span>github.com/NikolaiRadke/Gondolink</span></a></div>
 <p><label for="sp">Sprache</label> <select id="sp"></select></p>
-<h2>Infos</h2><dl id="i"></dl><details id="tz"><summary>Technischer Zustand</summary><pre id="z"></pre></details>
+<h2>Infos</h2><dl id="i"></dl><details id="te"><summary>Radio einstellen</summary><div id="es"></div><p id="em" role="status"></p></details>
+<details id="tz"><summary>Technischer Zustand</summary><pre id="z"></pre></details>
 <details id="tv"><summary>Verlauf der letzten Tage</summary><pre id="vl"></pre></details>
 </main>@@FUSS_HTML@@<script src="/gemeinsam.js?@@STAND@@"></script><script>
 uebersetzen(@@WORTE@@);
@@ -27,6 +29,30 @@ async function infos(){
   $('i').replaceChildren(...[['Radio',ip&&' '],[_('Name'),name],[_('Adresse'),ip],[_('WLAN-Empfang'),empfang&&empfang+' %'],[_('Software'),version],['ESP32',' '],[_('Adresse'),eip],
     [_('WLAN-Empfang'),_(dbm>-60?'sehr gut':dbm>-70?'gut':dbm>-80?'mäßig':'schwach')+' ('+dbm+' dBm)'],[_('Läuft seit'),dauer(+zeit)],[_('Sender in der Liste'),sender]]
     .filter(z=>z[1]).flatMap(([a,b])=>b===' '?teil('dt',a):[teil('dt',a),teil('dd',b)]))}
+// Zeigt nur, was das Radio kennt, und nach jeder Änderung, was es daraus gemacht hat
+const UHR={FM:_('UKW'),NETWORK:_('Internet'),NO_UPDATE:_('gar nicht')};
+async function einstellen(was,soll){
+  const ziel=$('es'),zeilen=[];if(!ziel.children.length)ziel.textContent=_('Lade …');
+  try{
+    const r=await fetch('/einstellen'),t=await r.text();if(!r.ok)throw Error(t);
+    const[k,...m]=t.split('\n').map(z=>z.split('\t')),[name,sprache,zone,sommer,uhr,stunden,zeit]=k;
+    const setzen=async(w,v)=>{ziel.inert=true;$('em').textContent=_('Speichere …');
+      try{await befehl('stell '+w+' '+v);await new Promise(j=>setTimeout(j,700));await einstellen(w,v);quellen=[];infos().catch(()=>{})}catch(e){await einstellen();$('em').textContent=_('Das geht gerade nicht.')}ziel.inert=false};
+    const zeile=(text,e)=>{const l=teil('label','');l.append(teil('span',text),e);zeilen.push(l);return l};
+    const wahl=(text,w,wert,liste)=>{if(wert===''||!liste.length)return;const s=teil('select','');
+      if(!liste.some(o=>o[0]===wert))liste.unshift([wert,wert]);s.append(...liste.map(([v,n])=>new Option(n,v)));s.value=wert;s.onchange=()=>setzen(w,s.value);zeile(text,s)};
+    const liste=a=>m.filter(z=>z[0]===a).map(z=>[z[1],z[2]]),utc=s=>'UTC'+(s<0?'−':'+')+Math.floor(Math.abs(s)/3600)+':'+String(Math.abs(s)/60%60).padStart(2,'0');
+    if(name){const f=teil('form',''),e=teil('input',''),b=teil('button',_('Speichern'));e.value=name;e.maxLength=32;e.required=true;f.onsubmit=ev=>{ev.preventDefault();const v=e.value.trim();if(v&&v!==name)setzen('name',v)};f.append(zeile(_('Name'),e));zeilen.pop();f.firstChild.append(b);zeilen.push(f)}
+    wahl(_('Sprache am Radio'),'sprache',sprache,liste('s'));
+    if(zeit)zeilen.push(teil('p',_('Am Radio ist es {} Uhr.',zeit.slice(0,2)+':'+zeit.slice(2,4))));
+    wahl(_('Uhr stellen über'),'uhr',uhr,liste('q').map(([v,n])=>[v,UHR[n]||n]));
+    wahl(_('Zeitzone'),'zone',zone,liste('z').map(([v,n])=>[v,utc(+v)+(n&&' '+n)]));
+    if(sommer){const c=teil('input','');c.type='checkbox';c.checked=sommer==='1';c.onchange=()=>setzen('sommer',+c.checked);zeile(_('Sommerzeit'),c)}
+    wahl(_('Anzeige'),'stunden',stunden,[['1',_('24 Stunden')],['0',_('12 Stunden')]]);
+    ziel.replaceChildren(...zeilen);
+    const ist={name,sprache,zone,sommer,uhr,stunden}[was];$('em').textContent=was&&ist!==String(soll)?_('Das Radio hat das nicht so übernommen.'):''
+  }catch(e){ziel.textContent=__(e.message)||_('Das geht gerade nicht.')}}
+$('te').ontoggle=()=>{if($('te').open){$('em').textContent='';einstellen()}};
 $('tz').ontoggle=async()=>{if($('tz').open)try{$('z').textContent=(await(await fetch('/zustand')).text()).trim().split('\n').map(__).join('\n')}catch(e){}};
 // Je Zeile Uhrzeit, Sekunden seit dem Start und Text, Neuestes zuerst
 $('tv').ontoggle=async()=>{if($('tv').open)try{const t=(await(await fetch('/verlauf')).text()).trim();

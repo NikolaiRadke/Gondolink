@@ -550,8 +550,13 @@ std::string fsLesen(const std::string& name) {  // <value><u8>1</u8></value>
   std::string w = zwischen(fsapi("GET/netRemote." + name), "<value>", "</value>");
   return zwischen(w, ">", "</");
 }
+std::string fuerAdresse(const std::string& t) {
+  std::string r; char z[4];
+  for (uint8_t c : t) if (isalnum(c) || strchr("-_.~", c)) r += c; else { snprintf(z, sizeof(z), "%%%02X", c); r += z; }
+  return r;
+}
 bool fsSetzen(const std::string& name, const std::string& wert) {
-  return fsapi("SET/netRemote." + name, "&value=" + wert).find("FS_OK") != std::string::npos;
+  return fsapi("SET/netRemote." + name, "&value=" + fuerAdresse(wert)).find("FS_OK") != std::string::npos;
 }
 // Geht eine Liste durch. jeder(Nummer, Feld) bekommt eine Funktion, die ein Feld nach Namen liefert, und beendet mit true
 // Ergebnis: Das Radio hat die Liste hergegeben, auch wenn sie leer ist
@@ -1524,13 +1529,14 @@ std::string radioZustand(bool mehr) {  // manche Titel sind doppelt verpackt, da
     (mehr ? "\t" + quelle + "\t" + bild + "\t" + woher + "\t" + std::to_string(fremderSender ? -1 : letzterSender) + "\t" + stand + "\t" + wo + "\t" + lied + "\t" + stumm + "\t" + khz + "\t" + std::to_string(nasWieder) : "");
 }
 // Für die Startseite: eine Zeile zu Radio und ESP32 (am Ende 1 = Klang oder Schlummertimer lässt sich einstellen), dann je Quelle eine mit Nummer, Kennung, Name und wählbar 0 oder 1
+std::atomic<bool> radioNeu{false};  // Name oder Sprache geändert, dann heißen auch die Quellen anders
 std::string startAngaben() {
   static std::string wer, geraet = "\t", quellen, kann;  // ändert sich nicht, solange es dasselbe Radio ist
   std::string ip, empfang;
   { std::lock_guard<std::mutex> s(nasSperre); ip = radioIp; }
   auto sauber = [](std::string t) { for (char& c : t) if ((uint8_t)c < 32) c = ' '; return t; };
   try {
-    if (wer != ip || quellen.empty()) {
+    if (radioNeu.exchange(false) || wer != ip || quellen.empty()) {
       wer = ip; quellen = kann = ""; geraet = "\t";
       geraet = sauber(klartext(fsLesen("sys.info.friendlyName"))) + "\t" + sauber(klartext(fsLesen("sys.info.version")));
       std::string q;
@@ -1557,6 +1563,17 @@ std::string ukwBereich() {
 std::string klangStand() {
   std::string r = fsLesen("sys.audio.eqPreset") + "\t" + fsLesen("sys.sleep") + "\n";
   fsListe("sys.caps.eqPresets", [&](const std::string& k, auto f) { r += k + "\t" + menueText(f("label")) + "\n"; return false; });
+  return r;
+}
+// Radio einstellen: eine Zeile mit Name, Sprache, Abstand zu UTC in Sekunden, Sommerzeit, Quelle der Uhr, 0 = 12 oder 1 = 24 Stunden und Uhrzeit.
+// Dann die Auswahl: s = Sprache, z = Zeitzone, q = Quelle der Uhr. Was dieses Radio nicht kennt, bleibt leer
+std::string einstellungen() {
+  std::string r = menueText(fsLesen("sys.info.friendlyName"));
+  for (auto* n : {"sys.lang", "sys.clock.utcOffset", "sys.clock.dst", "sys.clock.source", "sys.clock.mode", "sys.clock.localTime"}) r += "\t" + fsLesen(n);
+  r += "\n";
+  fsListe("sys.caps.validLang", [&](const std::string& k, auto f) { r += "s\t" + k + "\t" + menueText(f("langlabel")) + "\n"; return false; });
+  fsListe("sys.caps.utcSettingsList", [&](const std::string&, auto f) { r += "z\t" + f("time") + "\t" + menueText(f("region")) + "\n"; return false; });
+  fsListe("sys.caps.clockSourceList", [&](const std::string& k, auto f) { r += "q\t" + k + "\t" + menueText(f("source")) + "\n"; return false; });
   return r;
 }
 void nasStarten(NasArt art, int id, int quelle, int platz) {
@@ -1623,6 +1640,19 @@ bool nasBefehl(const std::string& t, int platz = -1) {
       std::string b = ukwBereich(); uint32_t n = strtoul(t.c_str() + 4, nullptr, 10), von = strtoul(b.c_str(), nullptr, 10), bis = strtoul(b.c_str() + b.find('\t') + 1, nullptr, 10);
       return von && n >= von && n <= bis && fsSetzen("play.frequency", std::to_string(n));
     } catch (FsFehler& f) { return false; }
+  }
+  if (!t.compare(0, 6, "stell ")) {  // stell <was> <Wert>, siehe einstellungen()
+    const char* knoten[][2] = {{"name", "sys.info.friendlyName"}, {"sprache", "sys.lang"}, {"zone", "sys.clock.utcOffset"},
+                               {"sommer", "sys.clock.dst"}, {"uhr", "sys.clock.source"}, {"stunden", "sys.clock.mode"}};
+    size_t i = t.find(' ', 6); if (i == std::string::npos) return false;
+    std::string was = t.substr(6, i - 6), wert = t.substr(i + 1);
+    for (auto& k : knoten) if (was == k[0]) {
+      if (was == "name" ? wert.size() > 128 || wert.find_first_not_of(' ') == std::string::npos || std::any_of(wert.begin(), wert.end(), [](char c) { return (uint8_t)c < 32; })
+                        : wert.empty() || wert.size() > 6 || wert.find_first_not_of("0123456789", wert[0] == '-') != std::string::npos || wert == "-") return false;
+      try { if (!fsSetzen(k[1], wert)) return false; } catch (FsFehler& f) { return false; }
+      radioNeu = true; return true;
+    }
+    return false;
   }
   // klang <Nummer des Profils>, schlummer <Minuten>, 0 = aus. Das Radio zählt in Sekunden
   bool schlummer = !t.compare(0, 10, "schlummer ");

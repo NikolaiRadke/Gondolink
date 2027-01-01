@@ -25,6 +25,7 @@ ESP32 in your home network. The radio itself stays unchanged and works as before
 | **DAB and FM** | Station list, frequency, scan and the radio's presets |
 | **Other sources** | Start and control CD, USB, Bluetooth, AUX and whatever else your radio offers |
 | **Remote control** | Volume, mute, sound profiles, sleep timer, on and off |
+| **Radio settings** | Name, language and clock of the radio, as far as your radio offers them |
 
 The interface runs in any browser and is available in English, German, French, Italian and Spanish.
 

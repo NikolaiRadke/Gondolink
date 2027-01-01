@@ -206,8 +206,8 @@ esp_err_t webAnfrage(httpd_req_t* r) {
     a = dateiLesen(listeDatei(pfad[9], std::to_string(pfad.substring(10).toInt())).c_str());
     httpd_resp_set_type(r, "text/plain; charset=utf-8");
     httpd_resp_send(r, a.data(), a.size());
-  } else if (pfad == "/klang" || pfad == "/ukw") {
-    try { a = pfad == "/klang" ? klangStand() : fsLesen("play.frequency") + "\t" + ukwBereich(); }
+  } else if (pfad == "/klang" || pfad == "/ukw" || pfad == "/einstellen") {
+    try { a = pfad == "/klang" ? klangStand() : pfad == "/einstellen" ? einstellungen() : fsLesen("play.frequency") + "\t" + ukwBereich(); }
     catch (FsFehler& f) { httpd_resp_set_status(r, "503 Service Unavailable"); a = f.text; }
     httpd_resp_set_type(r, "text/plain; charset=utf-8");
     httpd_resp_send(r, a.data(), a.size());
