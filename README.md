@@ -26,6 +26,7 @@ ESP32 in your home network. The radio itself stays unchanged and works as before
 | **Other sources** | Start and control CD, USB, Bluetooth, AUX and whatever else your radio offers |
 | **Remote control** | Volume, mute, sound profiles, sleep timer, on and off |
 | **Radio settings** | Name, language and clock of the radio, as far as your radio offers them |
+| **Several radios** | Gondolink gets to know every radio that plays one of its stations, up to eight. Choose on the home page which one you control, each keeps its own presets, lists and PIN |
 
 The interface runs in any browser and is available in English, German, French, Italian and Spanish.
 
@@ -160,7 +161,8 @@ It needs Android 10 or later and is tested on a Pixel 8a with a Kenwood M-7000S.
 - **Gondolink has to be running** for its folder, your stations and your own music. Without it, the radio falls back
   to the second DNS server and shows the manufacturer's directory as usual. The folder returns once Gondolink is
   running again and the menu is reloaded, for example by switching to DAB and back. Tested on a Kenwood M-7000S.
-- **One radio at a time:** Gondolink controls the one that last played one of its stations.
+- **Own music on one radio at a time:** internet stations can run on all radios at once. Music from NAS and from this
+  device moves to the radio where you start it last, the other one stops.
 - Up to 100 stations, 100 podcasts and 500 songs per list.
 - Internet radio and podcasts share the same presets on the radio, so podcasts have no ☆.
 - Podcasts in M4A or AAC format can be played but not paused.
@@ -173,6 +175,7 @@ It needs Android 10 or later and is tested on a Pixel 8a with a Kenwood M-7000S.
 | Path | Content |
 |---|---|
 | `Gondolink/Gondolink.ino` | Start, web servers, DNS, power saving |
+| `Gondolink/radios.h` | The radios Gondolink knows |
 | `Gondolink/nas.h` | Radio control, music from NAS and device, podcasts |
 | `Gondolink/antworten.h` | Station directory for the radio, DNS answers |
 | `Gondolink/weiter.h` | Passes requests on to the manufacturer's directory |

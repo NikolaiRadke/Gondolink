@@ -41,6 +41,9 @@ const befehl=t=>fetch('/nas',{method:'POST',headers:{'X-Senderliste':'1'},body:t
 const istIR=q=>/^(IR|AIRABLE_RADIO)$/.test(q.id)||/internet/i.test(q.name),istDAB=q=>/^DAB/i.test(q.id),istMedium=q=>/^(CD|USB|MP$)/i.test(q.id);
 const quellenLesen=async()=>{const[z,...m]=(await(await fetch('/start')).text()).split('\n').filter(Boolean);
   return[z.split('\t'),m.map(q=>{const[k,id,name,w]=q.split('\t');return{k,id,name:name||id,waehlbar:w!=='0'}})]};
+// Alle Radios, die Gondolink kennt. Heißen zwei gleich, steht die Adresse dabei
+const radiosLesen=async()=>{const l=(await(await fetch('/radios')).text()).split('\n').filter(Boolean).map(z=>{const[nr,name,ip,da]=z.split('\t');return{nr,name:name||ip||'Radio '+nr,ip,da:da==='1'}});
+  return l.map(r=>({...r,name:r.ip&&r.name!==r.ip&&l.some(x=>x!==r&&x.name===r.name)?r.name+' ('+r.ip+')':r.name}))};
 // Favoriten (f) oder Sender (s) der Quelle k. gemerkt sind sie immer da, listeLesen fragt das Radio, solange die Quelle läuft.
 // Nach dem Umschalten braucht es ein paar Sekunden, bis es sie hergibt
 const eintraege=t=>t.split('\n').filter(Boolean).map(z=>{const[nr,name]=z.split('\t');return{nr,name}});
@@ -57,8 +60,9 @@ const bildAdresse=u=>{try{const a=new URL(u,location);return/^airable\./.test(a.
 async function radio(){
   if(fragtRadio)return;fragtRadio=true;
   try{const f=(await(await fetch('/radio?mehr')).text()).split('\t').map(x=>x.trim()),z={};
-    'an name titel meldung laut stufen k bild woher letzter stand ort dauer nr zahl stumm khz wieder'.split(' ').forEach((n,i)=>z[n]=f[i]||'');
+    'an name titel meldung laut stufen k bild woher letzter stand ort dauer nr zahl stumm khz wieder radio'.split(' ').forEach((n,i)=>z[n]=f[i]||'');
     lautZeigen(z.an,z.laut,+z.stufen);if(Date.now()-lautZeit>3000)stummZeigen(z.stumm);
+    if(z.radio!==lage.radio)quellen=[];  // hier oder in einem anderen Fenster ist ein anderes Radio ausgewählt
     if(!quellen.length&&z.an!=='-'){const[g,m]=await quellenLesen();quellen=m;geraetName=g[0];$('kb').hidden=g[8]!=='1'}
     const q=z.q=quellen.find(q=>q.k===z.k);z.an1=z.an==='1';z.lied=z.woher==='/musik'||z.woher==='/geraet';z.pod=z.woher==='/podcast';
     z.ir=!!q&&istIR(q)&&!z.woher;z.medium=!!q&&istMedium(q);z.spielt=z.an1&&(z.medium?z.stand==='2':/[124]/.test(z.stand));lage=z;

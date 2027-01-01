@@ -6,7 +6,7 @@
 main{max-width:640px;margin:0 auto;padding:16px 16px 200px}h1{font-size:1.4rem;margin:.2em 0 0}#ve{margin:0 0 1em;color:var(--l)}
 button,input{font:inherit;color:inherit;border:1px solid var(--r);border-radius:8px;background:var(--k);min-height:42px;padding:0 12px}button{cursor:pointer}
 #v{background:var(--k);border:1px solid var(--r);border-radius:10px;margin-top:1.4em}#v a{border-radius:9px;display:block;padding:12px;color:var(--a);overflow-wrap:anywhere}#v a+a{border-top:1px solid var(--r)}#v small{display:block;color:var(--l)}#v a,#v small{text-decoration:none}#v span{text-decoration:underline}
-dl{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;margin:0;background:var(--k);border:1px solid var(--r);border-radius:10px;padding:12px}dt{color:var(--l)}dt:has(+dt){grid-column:1/-1;color:var(--t);font-weight:600}dd+dt:has(+dt){margin-top:8px}dd{margin:0;text-align:right;overflow-wrap:anywhere}
+dl{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;margin:0;background:var(--k);border:1px solid var(--r);border-radius:10px;padding:12px}dt{color:var(--l)}#rl{align-items:center;grid-template-columns:1fr auto}#rl dd{overflow-wrap:normal}#rl dt{color:var(--t);overflow-wrap:anywhere}dt:has(+dt){grid-column:1/-1;color:var(--t);font-weight:600}dd+dt:has(+dt){margin-top:8px}dd{margin:0;text-align:right;overflow-wrap:anywhere}
 details{margin:1em 0}summary{cursor:pointer;color:var(--a)}pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;color:var(--l)}#sp{margin-left:8px}
 #es label{display:grid;grid-template-columns:2fr 3fr;align-items:center;gap:12px;padding:6px 0}#es select,#es input{min-width:0}#es [type=checkbox]{width:24px;min-height:24px;margin:9px 0;accent-color:var(--a)}#es p{margin:8px 0;color:var(--l)}#es form label{grid-template-columns:auto 1fr auto}
 h2{font-size:1.1rem;margin:1.4em 0 .5em}select{font:inherit;color:inherit;border:1px solid var(--r);border-radius:8px;background:var(--k);min-height:42px;padding:0 12px}
@@ -18,6 +18,7 @@ h2{font-size:1.1rem;margin:1.4em 0 .5em}select{font:inherit;color:inherit;border
 <a class="kn" href="https://github.com/NikolaiRadke/Gondolink" target="_blank" rel="noopener"><small>Projekt auf GitHub</small><span>github.com/NikolaiRadke/Gondolink</span></a></div>
 <p><label for="sp">Sprache</label> <select id="sp"></select></p>
 <h2>Infos</h2><dl id="i"></dl><details id="te"><summary>Radio einstellen</summary><div id="es"></div><p id="em" role="status"></p></details>
+<details id="tr" hidden><summary>Radios</summary><p>Welches Radio die Webseite steuert, wählst du auf der Startseite. Ein entferntes kommt von selbst zurück, sobald es wieder einen Sender aus dem Ordner „Gondolink“ spielt.</p><dl id="rl"></dl></details>
 <details id="tz"><summary>Technischer Zustand</summary><pre id="z"></pre></details>
 <details id="tv"><summary>Verlauf der letzten Tage</summary><pre id="vl"></pre></details>
 </main>@@FUSS_HTML@@<script src="/gemeinsam.js?@@STAND@@"></script><script>
@@ -52,6 +53,12 @@ async function einstellen(was,soll){
     ziel.replaceChildren(...zeilen);
     const ist={name,sprache,zone,sommer,uhr,stunden}[was];$('em').textContent=was&&ist!==String(soll)?_('Das Radio hat das nicht so übernommen.'):''
   }catch(e){ziel.textContent=__(e.message)||_('Das geht gerade nicht.')}}
+// Nur zu sehen, wenn Gondolink mehr als ein Radio kennt
+async function radios(){
+  const l=await radiosLesen();$('tr').hidden=l.length<2;
+  $('rl').replaceChildren(...l.flatMap(r=>{const d=teil('dd','');d.append(taste(_('Entfernen'),_('Entfernen: {}',r.name),async()=>{if(!confirm(_('{} entfernen?',r.name)))return;
+    try{await befehl('radio weg '+r.nr);await radios();quellen=[];infos().catch(()=>{})}catch(e){alert(_('Das geht gerade nicht.'))}}));return[teil('dt',r.name),d]}))}
+radios().catch(()=>{});
 $('te').ontoggle=()=>{if($('te').open){$('em').textContent='';einstellen()}};
 $('tz').ontoggle=async()=>{if($('tz').open)try{$('z').textContent=(await(await fetch('/zustand')).text()).trim().split('\n').map(__).join('\n')}catch(e){}};
 // Je Zeile Uhrzeit, Sekunden seit dem Start und Text, Neuestes zuerst

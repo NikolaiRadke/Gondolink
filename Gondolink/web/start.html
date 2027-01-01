@@ -5,6 +5,7 @@
 *{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;background:var(--g);color:var(--t);font:16px/1.4 system-ui,sans-serif}
 main{max-width:640px;margin:0 auto;padding:16px 16px 200px}h1{font-size:1.4rem;margin:.2em 0 .6em;overflow-wrap:anywhere}h2{font-size:1.1rem;margin:1.4em 0 .5em}a{color:var(--a)}
 button,input,select{font:inherit;color:inherit;border:1px solid var(--r);border-radius:8px;background:var(--k);min-height:42px;padding:0 12px}button{cursor:pointer}
+#rw{font-weight:inherit;max-width:100%;text-overflow:ellipsis}
 #j{display:flex;align-items:center;gap:14px;background:var(--k);border:1px solid var(--r);border-radius:10px;padding:12px;min-height:122px}
 #c{width:96px;height:96px;border-radius:8px;flex:none;object-fit:contain}#j2{min-width:0;overflow-wrap:anywhere}#j2 b{display:block;font-size:1.1rem}#j2 span{display:block}#j2 small{color:var(--l)}
 #q{display:grid;grid-template-columns:repeat(auto-fill,minmax(98px,1fr));gap:10px}
@@ -29,7 +30,7 @@ const GLOBUS='M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M3 12h18M12 3c5 5 5 13 0 18c-5-
   [/./,'M9 18V6l10-2v12M6.500 15.500a2.500 2.500 0 1 0 0 5a2.500 2.500 0 1 0 0-5M16.500 13.500a2.500 2.500 0 1 0 0 5a2.500 2.500 0 1 0 0-5']];
 // Was über den ESP32 läuft, ist für das Radio Internetradio. Jede Kachel öffnet nur eine Seite, gestartet wird erst dort
 const istPodcast=q=>/PODCAST/i.test(q.id),EIGENE=[['/musik','NAS','M4 4h16v7H4zM4 13h16v7H4zM7.500 7.500v.1M7.500 16.500v.1M11 7.500h6M11 16.500h6'],['/geraet',_('Dieses Gerät'),'M7 3h10v18H7zM11 18h2']];
-let gemalt=0;
+let gemalt,dran;
 const teil=(art,text)=>{const e=document.createElement(art);e.textContent=text;return e};
 function markieren(){for(const b of $('q').children){const an=lage.an1&&(lage.lied||lage.pod?b.pathname===lage.woher:b.dataset.k===lage.k);an?b.setAttribute('aria-current','true'):b.removeAttribute('aria-current')}}
 const zeichen=(e,pfad,name)=>{e.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+pfad+'"/></svg>';e.append(teil('span',name));return e};
@@ -40,10 +41,18 @@ function kacheln(){
     const a=verweis(istIR(q)?'/senderliste':'/quelle?'+q.k,q.name,istIR(q)?GLOBUS:ZEICHEN.find(z=>z[0].test(q.id.toUpperCase()))[1]);a.dataset.k=q.k;return a}),
     ...quellen.some(istPodcast)?[]:[pod('')],...EIGENE.map(e=>verweis(...e)));markieren()}
 beiLage=z=>{
-  if(gemalt!==quellen.length){gemalt=quellen.length;$('n').textContent=geraetName||'Radio';kacheln()}markieren();
+  if(gemalt!==quellen){gemalt=quellen;if(!$('rw'))$('n').textContent=geraetName||'Radio';kacheln()}markieren();
+  if(dran!==z.radio){dran=z.radio;auswahl().catch(()=>dran='')}
   const b=z.an1&&!z.meldung?bildAdresse(z.bild):'';if(b!==($('c').getAttribute('src')||''))b?$('c').src=b:$('c').removeAttribute('src');$('c').hidden=!b;
   if(z.meldung)$('j2').textContent=__(z.meldung);else if(!z.an1)$('j2').textContent=_('Das Radio ist aus.');
   else $('j2').replaceChildren(teil('small',quellenName(z)),teil('b',z.name||(z.q?'':_('Das Radio ist an.'))),teil('span',z.titel))};
+// Ab zwei Radios steht statt des Namens eine Auswahl da. Sie gilt für diesen Browser, die Radios selbst spielen einfach weiter
+async function auswahl(){
+  const l=await radiosLesen();if(l.length<2)return $('n').textContent=geraetName||'Radio';
+  const s=teil('select','');s.id='rw';s.setAttribute('aria-label','Radio');s.append(...l.map(r=>new Option(r.name,r.nr)));s.value=l.find(r=>r.da)?.nr;
+  const merken=()=>document.cookie='radio='+s.value+';path=/;max-age=31536000;samesite=lax';merken();  // wählt jemand woanders um, bleibt es hier dabei
+  s.onchange=async()=>{merken();s.disabled=true;try{await befehl('radio '+s.value)}catch(e){}location.reload()};
+  $('n').replaceChildren(s)}
 $('c').onerror=()=>$('c').hidden=true;
 kacheln();
 </script></body></html>

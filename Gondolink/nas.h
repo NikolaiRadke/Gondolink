@@ -30,26 +30,17 @@ int nasNr = 0;
 struct Ort { uint32_t ab = 0, ton = 0, ganz = 0, dauer = 0; bool fest = false; } nasOrt;  // im Lied nasNr: gehört bis Byte ab, die Musik geht von ton bis ganz und dauert so viele ms
 int nasWieder = 0;                    // Wiederholen: 1 = die ganze Liste, 2 = ein Lied
 bool nasSprung = false;               // nasOrt.ab hat jemand auf der Webseite verstellt
-uint32_t nasLauf = 0;                 // zählt die Aufträge von der Webseite
-uint32_t nasVerbindungen = 0;         // zählt die Verbindungen des Radios
-uint32_t abrufe = 0; int abrufId = 0; // Sender, die das Radio zum Spielen abgerufen hat
-int letzterSender = 0;                // davon der letzte, der nicht die eigene Musik war
-bool fremderSender = false;           // zuletzt spielte ein Sender aus dem Menü des Herstellers
-std::string fremderName;
-std::string menueArten;               // je Eintrag der letzten Liste des Herstellers s = Sender oder Folge, o = Ordner, liest weiter.h beim Durchreichen mit
-size_t menueStueck = 0;               // so viele Einträge hatte ihr erstes Stück, falls es noch weitere gibt (?p=2 ...)
-std::string menueWahl, menueName;     // für MENUE: Nummern vom Hauptmenü bis zum Eintrag, mit Punkt getrennt, und wie er heißt
-int ersatzSender = 0;                 // den bekommt das Radio beim Umschalten statt seines letzten Senders, den es von selbst laden will
-bool nasLaeuft = false, nasStopp = false, nasRadioHoert = false;
+bool nasLaeuft = false, nasStopp = false;
 Cover nasJetzt, nasNaechstes;
-std::string nasMeldung, radioIp, radioPin = "1234";
+#include "radios.h"
+Radio* nasRadio = radios;             // dort spielt die Liste oder hat zuletzt gespielt
+Radio* folgeRadio = radios;           // ebenso die Podcast-Folge
+// Musik aus dem ESP32 bekommt immer nur ein Radio. Die Folge gehört dazu, sobald er sie nach einer Pause selbst schickt
+Radio* stromRadio = nullptr;          // dieses, nullptr = seit dem Start noch keins
+Radio* nasHoert = nullptr;            // und so lange es wirklich zuhört
 
-// RADIOSENDER = einen Radiosender aus der Liste, QUELLE = DAB, CD ..., PLATZ = Favorit des Radios, EINTRAG = Sender aus dem Menü der Quelle
-// FOLGE = die gewählte Podcast-Folge, MERKEN = den laufenden Sender speichern
-enum NasArt : uint8_t { ANWAEHLEN, ANHALTEN, RADIOSENDER, QUELLE, AUS, AN, PLATZ, EINTRAG, FOLGE, MERKEN, MENUE, NOCHMAL };
-struct NasAuftrag { NasArt art; uint32_t lauf; int id, quelle, platz; };  // platz = danach auf diesem Platz am Radio speichern, -1 = nein
-QueueHandle_t nasAuftraege;
-struct NasWechsel { uint32_t lauf; int nr; uint32_t zeit; };  // Coverwechsel am Liedende, nr -1 = Ende der Liste
+TaskHandle_t nasSteuert = nullptr;     // die Aufgabe nasSteuerung
+struct NasWechsel { Radio* radio; uint32_t lauf; int nr; uint32_t zeit; };  // Coverwechsel am Liedende, nr -1 = Ende der Liste
 QueueHandle_t nasWechsel;
 volatile int nasVorbereiten = -1;     // von diesem Lied schon das Cover prüfen
 volatile bool nasWechselOffen = false;
@@ -60,11 +51,9 @@ bool folgeNeu = true;                 // die gewählte Folge hat das Radio noch 
 Ort folgeOrt; uint32_t folgeMs = 0;   // folgeMs = zuletzt gehörte Stelle, solange das Radio selbst abspielt
 bool folgeAb = false, folgeLaeuft = false;
 void folgeVorn() { folgeOrt = {}; folgeMs = 0; folgeAb = folgeHier = false; }
-std::atomic<int> ukwNummer{-1};       // ebenso UKW, -2 = hat dieses Radio nicht
-std::atomic<int> irNummer{-1};        // Nummer der Quelle Internetradio, -1 = noch nicht gefragt
 
 void nasWaehlen(int nr) { nasNr = nr; nasOrt = {}; }  // Aufrufer hält nasSperre
-void nasSagen(const std::string& t) { merken("NAS: %s", t.c_str()); std::lock_guard<std::mutex> s(nasSperre); nasMeldung = t; }
+void nasSagen(const std::string& t) { merken("NAS: %s", t.c_str()); std::lock_guard<std::mutex> s(nasSperre); radio()->meldung = t; }
 
 // Die Liste liegt in einem eigenen Flash-Bereich (partitions.csv). Als Datei neben den Logos dauerte das Ablegen
 // von Mal zu Mal länger, weil das Dateisystem dabei aufräumt. Am Anfang stehen Marke und Länge, sie kommen zuletzt.
@@ -145,31 +134,12 @@ bool nasAnhaengen(const std::string& t, int bisher) {
   return true;
 }
 void nasLaden() {
+  radiosLaden();
   std::lock_guard<std::mutex> s(nasSperre);
   nasStellenLesen();
   Preferences p; if (p.begin("gondolink", true)) { nasWieder = p.getInt("wieder", 0); p.end(); }
   if (LittleFS.exists("/nas.txt")) LittleFS.remove("/nas.txt");  // von einer früheren Fassung
-  if (!LittleFS.exists("/radio.txt")) return;
-  File f = LittleFS.open("/radio.txt", "r");
-  radioIp = f.readStringUntil('\n').c_str(); radioPin = f.readStringUntil('\n').c_str();
-}
-// Das Radio, das zuletzt einen Sender abgerufen hat, ist das Radio für die Webseite
-void radioMerken(const std::string& ip, const std::string& pin) {
-  std::string t;
-  {
-    std::lock_guard<std::mutex> s(nasSperre);
-    if ((ip.empty() || ip == radioIp) && (pin.empty() || pin == radioPin)) return;
-    if (!ip.empty()) { radioIp = ip; irNummer = ukwNummer = -1; }
-    if (!pin.empty()) radioPin = pin;
-    t = radioIp + "\n" + radioPin + "\n";
-  }
-  dateiSchreiben("/radio.txt", t);
-}
-std::string gegenstelle(int fd) {
-  sockaddr_storage a; socklen_t l = sizeof(a);
-  if (getpeername(fd, (sockaddr*)&a, &l)) return "";
-  uint8_t* p = a.ss_family == AF_INET ? (uint8_t*)&((sockaddr_in*)&a)->sin_addr : (uint8_t*)&((sockaddr_in6*)&a)->sin6_addr + 12;
-  return IPAddress(p[0], p[1], p[2], p[3]).toString().c_str();
+  nasRadio = folgeRadio = gewaehlt;
 }
 
 // ---------- Geräte im Heimnetz suchen (SSDP): je Zeile die Adresse einer Beschreibung
@@ -479,7 +449,7 @@ struct StromLeser : Quelle {  // ein Lied aus dem Strom
   }
 };
 
-bool nasVeraltet(uint32_t lauf) { std::lock_guard<std::mutex> s(nasSperre); return lauf != nasLauf; }
+bool nasVeraltet(uint32_t lauf) { std::lock_guard<std::mutex> s(nasSperre); return lauf != radio()->lauf; }
 // Bereitet das Cover eines Lieds vor. false = das Gerät mit der Musik fehlt
 bool nasCoverPruefen(int nr, Cover& ziel, bool warten = false, uint32_t lauf = 0) {
   Lied l; Cover c; Stueck g; c.nr = nr;
@@ -491,7 +461,7 @@ bool nasCoverPruefen(int nr, Cover& ziel, bool warten = false, uint32_t lauf = 0
         { std::lock_guard<std::mutex> t(nasSperre); if (nasJetzt.nr != nr) nasOrt = {}; ab = nasOrt.ab; }
         auto s = stromMitCover(nr, ab, ab ? -1 : nr, [&] { delay(50); return !nasVeraltet(lauf); });
         std::lock_guard<std::mutex> t(nasSperre);
-        if (!s) return lauf != nasLauf;
+        if (!s) return lauf != radio()->lauf;
         if (nasNaechstes.nr == nr) nasJetzt = nasNaechstes;
         return true;
       }
@@ -508,31 +478,31 @@ bool nasCoverPruefen(int nr, Cover& ziel, bool warten = false, uint32_t lauf = 0
 
 // ---------- Radio fernsteuern (FSAPI)
 struct FsFehler { std::string text; };
-std::timed_mutex fsSperre;  // dem Radio immer nur eine Frage zur Zeit stellen
 // Lädt das Radio gerade selbst etwas, zum Beispiel Podcasts, antwortet es eine Weile nicht. Ein Auftrag (nasSteuerung) wartet das ab,
 // solange kein neuerer da ist. Die Webseite bekommt gleich Bescheid, sonst stünden alle Seiten still.
 TaskHandle_t nasGeduldig = nullptr; uint32_t nasGeduldBis = 0;
-std::atomic<uint32_t> fsStumm{0};  // seit wann das Radio schweigt, 0 = es antwortet
+bool nasAuftragWartet() { return std::any_of(std::begin(radios), std::end(radios), [](const Radio& r) { return r.wartet; }); }
 std::string fsapi(const std::string& was, const std::string& mehr = "") {
-  std::string ip, pin;
-  { std::lock_guard<std::mutex> s(nasSperre); ip = radioIp; pin = radioPin; }
+  std::string ip, pin; Radio& r = *radio();
+  { std::lock_guard<std::mutex> s(nasSperre); ip = r.ip; pin = r.pin; }
   if (ip.empty()) throw FsFehler{"Kein Radio gefunden. Spiele am Radio einmal einen Sender aus der Liste."};
   const bool geduldig = xTaskGetCurrentTaskHandle() == nasGeduldig;
   for (;;) {
-    std::unique_lock<std::timed_mutex> s(fsSperre, std::defer_lock);
+    std::unique_lock<std::timed_mutex> s(r.fragen, std::defer_lock);
     if (geduldig) s.lock();
-    else if ((fsStumm && millis() - fsStumm < 4000) || !s.try_lock_for(std::chrono::seconds(4))) throw FsFehler{"Das Radio antwortet nicht."};
+    else if ((r.stumm && millis() - r.stumm < 4000) || !s.try_lock_for(std::chrono::seconds(4))) throw FsFehler{"Das Radio antwortet nicht."};
     {
       NetworkClient c; HTTPClient h;
       h.setConnectTimeout(3000); h.setTimeout(6000); h.setReuse(false);
       h.begin(c, ("http://" + ip + "/fsapi/" + was + "?pin=" + pin + mehr).c_str());
       int code = h.GET();
-      fsStumm = code > 0 ? 0 : millis() | 1;
+      if (code > 0 && r.stumm) { r.pruefen = true; r.pruefenAb = millis(); }  // wieder da, vielleicht ist es jetzt ein anderes
+      r.stumm = code > 0 ? 0 : millis() | 1;
       if (code == 200) return h.getString().c_str();
       if (code == 403) throw FsFehler{"Das Radio lehnt die PIN ab."};
     }
     s.unlock();
-    if (!geduldig || (int32_t)(nasGeduldBis - millis()) < 0 || uxQueueMessagesWaiting(nasAuftraege)) throw FsFehler{"Das Radio antwortet nicht."};
+    if (!geduldig || (int32_t)(nasGeduldBis - millis()) < 0 || nasAuftragWartet()) throw FsFehler{"Das Radio antwortet nicht."};
     delay(500);
   }
 }
@@ -603,28 +573,29 @@ std::string fsInternetradio() {
   return nr.empty() ? name : nr;
 }
 bool istUkw(const std::string& quelle) {
-  if (ukwNummer == -1) { int nr = -2; fsListe("sys.caps.validModes", [&](const std::string& k, auto f) { if (f("id").compare(0, 2, "FM")) return false; nr = atoi(k.c_str()); return true; }); ukwNummer = nr; }
-  return quelle == std::to_string(ukwNummer);
+  if (radio()->ukwNummer == -1) { int nr = -2; fsListe("sys.caps.validModes", [&](const std::string& k, auto f) { if (f("id").compare(0, 2, "FM")) return false; nr = atoi(k.c_str()); return true; }); radio()->ukwNummer = nr; }
+  return quelle == std::to_string(radio()->ukwNummer);
 }
 // Seite, von der kommt, was das Radio gerade als Internetradio spielt, leer = ein Radiosender. Wirft, wenn das Radio schweigt
 std::string eigeneSeite(const std::string& quelle) {
-  if (irNummer < 0) { std::string nr = fsInternetradio(); if (!nr.empty()) irNummer = atoi(nr.c_str()); }
-  if (quelle != std::to_string(irNummer)) return "";
+  if (radio()->irNummer < 0) { std::string nr = fsInternetradio(); if (!nr.empty()) radio()->irNummer = atoi(nr.c_str()); }
+  if (quelle != std::to_string(radio()->irNummer)) return "";
   int nr, id; bool an; Lied l; Stueck g;
-  { std::lock_guard<std::mutex> s(nasSperre); nr = nasNr; an = nasLaeuft; id = abrufId; }
+  bool musik, pod;
+  { std::lock_guard<std::mutex> s(nasSperre); musik = radio() == nasRadio; pod = radio() == folgeRadio; nr = nasNr; an = nasLaeuft && musik; id = radio()->abrufId; }
   if (an && nasLied(nr, l)) return vomGeraet(l, g) ? "/geraet" : "/musik";
   bool nas = false;  // angehalten
   {
     std::lock_guard<std::mutex> s(sperre);
-    for (auto& e : sender) if (e.id == id) { if (istPodcast(e.url)) return "/podcast"; nas = istNas(e.url); }
+    for (auto& e : sender) if (e.id == id) { if (istPodcast(e.url)) return pod ? "/podcast" : ""; nas = musik && istNas(e.url); }
   }
   return nas && nasLied(nr, l) ? vomGeraet(l, g) ? "/geraet" : "/musik" : "";
 }
 // Eine Quelle zum kurzen Ausweichen, am liebsten Aux, denn da spielt nichts von selbst los
-std::string fsAusweichquelle(const std::string& radio) {
+std::string fsAusweichquelle(const std::string& jetzt) {
   std::string nr; bool aux = false;
   fsListe("sys.caps.validModes", [&](const std::string& k, auto f) {
-    if (k == radio || f("selectable") == "0") return false;
+    if (k == jetzt || f("selectable") == "0") return false;
     std::string id = f("id");
     aux = !id.compare(0, 3, "AUX");
     if (aux || nr.empty() || !id.compare(0, 3, "DAB")) nr = k;
@@ -637,15 +608,13 @@ std::string fsMenue(const std::string& name, const char* art, int vorher = 0) {
   return fsEintrag("nav.list", "name", name, art, vorher);
 }
 
-// Favoriten und Sender der Quelle, die gerade läuft. Das Radio hat nur ein Menü, deshalb darf darin immer nur einer blättern.
-std::timed_mutex menueSperre;
-uint32_t umgeschaltet = 0;  // wann zuletzt eine Quelle gewählt wurde
+// Favoriten und Sender der Quelle, die gerade läuft
 const char* const SCHALTET = "Das Radio schaltet gerade um.";
 // Kurz nach dem Umschalten meldet das Radio FS_OK, öffnet das Menü aber noch nicht und nennt noch die Favoriten der alten Quelle
 bool menueOffen() { return fsLesen("nav.state") == "1" || (fsSetzen("nav.state", "1") && fsLesen("nav.state") == "1"); }
 // Je Zeile Nummer und Name, getrennt durch Tabulator. Das Menü muss offen sein. Was das Radio hergibt, merkt sich der ESP32,
 // denn sagen kann es das nur, solange die Quelle läuft. So stehen die Listen auf den Webseiten immer sofort da.
-std::string listeDatei(char art, const std::string& quelle) { return std::string("/liste_") + art + quelle + ".txt"; }  // f = Favoriten, s = Sender
+std::string listeDatei(char art, const std::string& quelle) { return radioDatei(std::string("liste_") + art + quelle); }  // f = Favoriten, s = Sender
 std::string listeHolen(bool favoriten, const std::string& quelle) {
   if (!favoriten && fsLesen("nav.status") == "0") throw FsFehler{SCHALTET};
   std::string r, datei = listeDatei(favoriten ? 'f' : 's', quelle);
@@ -662,23 +631,21 @@ std::string listeHolen(bool favoriten, const std::string& quelle) {
 }
 // Das Radio lädt nach dem Umschalten von selbst seinen letzten Sender. Solange es das tut, lässt der ESP32 das Menü in Ruhe.
 bool menueStoert() {
-  uint32_t her = millis() - umgeschaltet;
-  return umgeschaltet && her < 5000 && (her < 1500 || fsLesen("play.status") == "1");
+  uint32_t her = millis() - radio()->umgeschaltet;
+  return radio()->umgeschaltet && her < 5000 && (her < 1500 || fsLesen("play.status") == "1");
 }
 // Wirft, solange das Radio die Liste noch nicht hergibt
 std::string quelleListe(bool favoriten, const std::string& quelle) {
-  std::unique_lock<std::timed_mutex> m(menueSperre, std::defer_lock);
+  std::unique_lock<std::timed_mutex> m(radio()->menue, std::defer_lock);
   if (!m.try_lock_for(std::chrono::milliseconds(300)) || fsLesen("sys.power") != "1" || fsLesen("sys.mode") != quelle || menueStoert() || !menueOffen()) throw FsFehler{SCHALTET};
   return listeHolen(favoriten, quelle);
 }
 // Im Menü des Radios blättern, so wie es der Hersteller liefert. Ein Weg besteht aus den Nummern der Ordner, mit Punkt getrennt.
-std::string menueLief;       // Quelle, Weg und Name des Senders, der zuletzt aus dem Menü gestartet wurde
-std::string menueOrt = "-";  // Quelle und Weg des Ordners, der gerade offen ist, - = bei den eigenen Sendern, ? = unbekannt
 bool menueBereit() {  // 0 = lädt, 1 und 4 = fertig, 2 = Fehler (27.12.2026 gemessen)
   for (int i = 0; i < 100; i++) { std::string s = fsLesen("nav.status"); if (s != "0") return s != "2"; delay(100); }
   return false;
 }
-void menueNeu() { std::lock_guard<std::mutex> s(nasSperre); menueArten.clear(); }
+void menueNeu() { std::lock_guard<std::mutex> s(nasSperre); radio()->menueArten.clear(); }
 bool menueHinein(const std::string& nr) {
   if (nr.size() < 9 && atoi(nr.c_str()) > 30) fsListe("nav.list", [](const std::string&, auto) { return true; }, 1, std::to_string(atoi(nr.c_str()) - 1));  // weit unten: erst nachladen lassen
   menueNeu();
@@ -693,8 +660,8 @@ bool menueHinein(const std::string& nr) {
   return false;
 }
 bool menueGehen(const std::string& quelle, const std::string& weg) {
-  std::string ziel = quelle + (weg.empty() ? "" : "." + weg), hier = menueOrt; size_t i = hier.size();
-  menueOrt = "?";
+  std::string ziel = quelle + (weg.empty() ? "" : "." + weg), hier = radio()->menueOrt; size_t i = hier.size();
+  radio()->menueOrt = "?";
   std::string tief = fsLesen("nav.depth");  // passt sie nicht, hat inzwischen jemand am Radio geblättert
   if (hier.compare(0, hier.find('.'), quelle) || fsLesen("nav.state") != "1" || (!tief.empty() && atoi(tief.c_str()) != std::count(hier.begin(), hier.end(), '.'))) {  // von vorn
     menueNeu(); fsSetzen("nav.state", "0"); if (!fsSetzen("nav.state", "1") || !menueBereit()) return false;
@@ -703,7 +670,7 @@ bool menueGehen(const std::string& quelle, const std::string& weg) {
   while ((ziel + ".").compare(0, hier.size() + 1, hier + ".")) { if (!menueHinein("4294967295")) return false; hier.resize(hier.rfind('.')); }  // eine Ebene zurück
   i = hier.size();
   while (i < ziel.size()) { size_t j = ziel.find('.', ++i); if (j == std::string::npos) j = ziel.size(); if (!menueHinein(ziel.substr(i, j - i))) return false; i = j; }
-  menueOrt = ziel; return true;
+  radio()->menueOrt = ziel; return true;
 }
 // Ein Eintrag des Menüs als Sender (s), Ordner (o) oder etwas, das sich hier nicht öffnen lässt (leer), zum Beispiel die Suche.
 // Auch einen Sender zeigt das Radio als Ordner, in dem nur er selbst liegt. Was es ist, steht in arten. Passt das nicht zur Liste, entscheidet
@@ -715,8 +682,8 @@ template <class F> const char* menueArt(F f, int nr, int alle, bool ir) {
   char art = '?';
   {
     std::lock_guard<std::mutex> s(nasSperre);
-    int da = menueArten.size();  // eins mehr als alle: Am Schluss steht noch, was die Liste selbst ist
-    if (nr < da && (!alle || da == alle || da == alle + 1 || (menueStueck && alle > (int)menueStueck))) art = menueArten[nr];
+    int da = radio()->menueArten.size();  // eins mehr als alle: Am Schluss steht noch, was die Liste selbst ist
+    if (nr < da && (!alle || da == alle || da == alle + 1 || (radio()->menueStueck && alle > (int)radio()->menueStueck))) art = radio()->menueArten[nr];
   }
   return (art == '?' ? ir && !f("graphicuri").empty() : art == 's') ? "s" : "o";
 }
@@ -728,7 +695,7 @@ std::string menueText(std::string n) {
 }
 // Erste Zeile: Nummer, ab der es weitergeht, oder leer. Dann je Zeile Nummer, Art und Name
 std::string menueSeite(const std::string& quelle, const std::string& weg, const std::string& ab) {
-  std::unique_lock<std::timed_mutex> m(menueSperre, std::defer_lock);
+  std::unique_lock<std::timed_mutex> m(radio()->menue, std::defer_lock);
   if (!m.try_lock_for(std::chrono::milliseconds(300)) || fsLesen("sys.power") != "1" || fsLesen("sys.mode") != quelle || menueStoert() || !menueGehen(quelle, weg)) throw FsFehler{SCHALTET};
   std::string r, letzter; int n = 0, alle = atoi(fsLesen("nav.numItems").c_str());
   bool ir = fsInternetradio() == quelle;
@@ -738,22 +705,22 @@ std::string menueSeite(const std::string& quelle, const std::string& weg, const 
     if (!name.empty() && !art.empty() && (!weg.empty() || name != "Gondolink")) r += k + "\t" + art + "\t" + name + "\n";  // was darin liegt, steht schon auf der Seite
     return false;
   }, 5, ab);
-  if (!da && !n) { if (ab == "-1") menueOrt = "?"; throw FsFehler{SCHALTET}; }  // beim Weiterlesen bleibt der Ordner offen
+  if (!da && !n) { if (ab == "-1") radio()->menueOrt = "?"; throw FsFehler{SCHALTET}; }  // beim Weiterlesen bleibt der Ordner offen
   return (n && (alle ? atoi(letzter.c_str()) + 1 < alle : n == 50) ? letzter : "") + "\n" + r;
 }
 // Startet einen Favoriten oder Sender, vorher notfalls einschalten und umschalten
 int echterSender();
 void platzSpielen(const NasAuftrag& a) {
-  std::lock_guard<std::timed_mutex> m(menueSperre);
+  std::lock_guard<std::timed_mutex> m(radio()->menue);
   std::string quelle = std::to_string(a.quelle), alt = a.art == MENUE ? "" : dateiLesen(listeDatei(a.art == PLATZ ? 'f' : 's', quelle).c_str()), name;
   int nr = a.id; bool neu = false, nochmal = false;
-  menueLief = "";
+  radio()->menueLief = "";
   if (fsLesen("sys.power") != "1") { fsSetzen("sys.power", "1"); neu = true; delay(1500); }
   struct Ersatz {  // damit im Internetradio nicht erst die eigene Musik losgeht
-    void setzen(int id) { std::lock_guard<std::mutex> s(nasSperre); ersatzSender = id; }
+    void setzen(int id) { std::lock_guard<std::mutex> s(nasSperre); radio()->ersatzSender = id; }
     ~Ersatz() { setzen(0); }
   } ersatz;
-  if (fsLesen("sys.mode") != quelle) { ersatz.setzen(echterSender()); umgeschaltet = millis(); fsSetzen("sys.mode", quelle); neu = true; }
+  if (fsLesen("sys.mode") != quelle) { ersatz.setzen(echterSender()); radio()->umgeschaltet = millis(); fsSetzen("sys.mode", quelle); neu = true; }
   if (neu) {  // die Nummer stammt aus der gemerkten Liste und kann überholt sein, dann zählt der Name
     size_t i = ("\n" + alt).find("\n" + std::to_string(nr) + "\t");
     if (i != std::string::npos) { i = alt.find('\t', i) + 1; name = alt.substr(i, alt.find('\n', i) - i); }
@@ -773,25 +740,25 @@ void platzSpielen(const NasAuftrag& a) {
     ersatz.setzen(0);
     if (a.art == MENUE) {
       std::string weg, k, art;
-      { std::lock_guard<std::mutex> s(nasSperre); weg = menueWahl; name = menueName; }
+      { std::lock_guard<std::mutex> s(nasSperre); weg = radio()->menueWahl; name = radio()->menueName; }
       size_t i = weg.rfind('.');
       k = i == std::string::npos ? weg : weg.substr(i + 1);
       if (!menueGehen(quelle, i == std::string::npos ? "" : weg.substr(0, i))) { name.clear(); continue; }
       bool da = false;
       fsListe("nav.list", [&](const std::string& nr, auto f) { da = nr == k && menueText(f("name")) == name; art = f("type"); return true; }, 1, std::to_string(atoi(k.c_str()) - 1));
       if (!da) {  // vielleicht steht das Menü nur woanders als gedacht, deshalb einmal von vorn
-        menueOrt = "?"; name.clear();
+        radio()->menueOrt = "?"; name.clear();
         if (nochmal) throw FsFehler{"Diesen Eintrag gibt es am Radio nicht mehr."};
         nochmal = true; continue;
       }
       bool drin = art == "0";
       if (drin) {
-        menueOrt = "?";
+        radio()->menueOrt = "?";
         k = menueHinein(k) ? fsEintrag("nav.list", "type", "1", nullptr) : "";
       }
       if (!k.empty() && fsSetzen("nav.action.selectItem", k)) {
-        if (drin) menueOrt = quelle + "." + weg;  // das Menü bleibt im Sender stehen
-        menueLief = quelle + "." + weg + "\t" + name; merken("Aus dem Menü angewählt: %s", name.c_str()); return;
+        if (drin) radio()->menueOrt = quelle + "." + weg;  // das Menü bleibt im Sender stehen
+        radio()->menueLief = quelle + "." + weg + "\t" + name; merken("Aus dem Menü angewählt: %s", name.c_str()); return;
       }
       name.clear(); continue;
     }
@@ -816,11 +783,11 @@ void folgeLesen() {
 // Sender am Radio anwählen, vorher notfalls einschalten und auf Internetradio stellen
 // id 0 = Sender für die Musik vom NAS
 void anwaehlen(uint32_t lauf, int id) {
-  std::lock_guard<std::timed_mutex> menue(menueSperre);
-  bool eigenes = menueOrt == "-";  // sonst steht das Menü irgendwo beim Hersteller, und dort kann ein anderer Sender genauso heißen
-  menueOrt = "-"; menueLief = "";
+  std::lock_guard<std::timed_mutex> menue(radio()->menue);
+  bool eigenes = radio()->menueOrt == "-";  // sonst steht das Menü irgendwo beim Hersteller, und dort kann ein anderer Sender genauso heißen
+  radio()->menueOrt = "-"; radio()->menueLief = "";
   struct Ersatz {
-    void setzen(int id) { std::lock_guard<std::mutex> s(nasSperre); ersatzSender = id; }
+    void setzen(int id) { std::lock_guard<std::mutex> s(nasSperre); radio()->ersatzSender = id; }
     ~Ersatz() { setzen(0); }
   } ersatz;
   std::string name, titel, k; int gleiche = 0, davor = 0, ziel = id;  // Sender dürfen gleich heißen, dann zählt die Reihenfolge
@@ -836,13 +803,13 @@ void anwaehlen(uint32_t lauf, int id) {
   if (name.empty()) throw FsFehler{"Dieser Sender steht nicht mehr in der Liste."};
   ersatz.setzen(ziel);  // sonst ist nach dem Umschalten erst kurz der letzte Sender zu hören
   uint32_t vorher;
-  { std::lock_guard<std::mutex> s(nasSperre); vorher = id ? abrufe : nasVerbindungen; }
+  { std::lock_guard<std::mutex> s(nasSperre); vorher = id ? radio()->abrufe : radio()->verbindungen; }
   auto verbunden = [&] {
     std::lock_guard<std::mutex> s(nasSperre);
-    return id ? abrufe != vorher && abrufId == id : nasVerbindungen != vorher;
+    return id ? radio()->abrufe != vorher && radio()->abrufId == id : radio()->verbindungen != vorher;
   };
   bool umgestellt = false, hoertZu;
-  { std::lock_guard<std::mutex> s(nasSperre); hoertZu = nasRadioHoert; }
+  { std::lock_guard<std::mutex> s(nasSperre); hoertZu = nasLaeuft && nasHoert == radio(); }
   if (!hoertZu) {
     if (fsLesen("sys.power") != "1") { fsSetzen("sys.power", "1"); umgestellt = true; delay(1500); }
     std::string art = fsInternetradio(), alt = fsLesen("sys.mode");
@@ -870,9 +837,9 @@ void anwaehlen(uint32_t lauf, int id) {
       if (nasVeraltet(lauf)) return true;
       delay(100);
       std::lock_guard<std::mutex> s(nasSperre);
-      if (abrufId == ziel) continue;
-      merken("Radio ist zu Sender %d gewechselt", (int)abrufId);
-      vorher = id ? abrufe : nasVerbindungen;
+      if (radio()->abrufId == ziel) continue;
+      merken("Radio ist zu Sender %d gewechselt", (int)radio()->abrufId);
+      vorher = id ? radio()->abrufe : radio()->verbindungen;
       return false;
     }
     return true;
@@ -888,11 +855,11 @@ void anwaehlen(uint32_t lauf, int id) {
       for (int i = 0; i < 12 && fsLesen("play.status") == "1"; i++) delay(250);
       return;
     }
-    std::string radio = fsLesen("sys.mode"), andere = fsAusweichquelle(radio);
+    std::string jetzt = fsLesen("sys.mode"), andere = fsAusweichquelle(jetzt);
     if (haenger > 2 || andere.empty()) throw FsFehler{"Das Radio hängt fest. Zieh kurz seinen Netzstecker."};
     fsSetzen("sys.mode", andere); delay(2000);
     if (nasVeraltet(lauf)) return;
-    fsSetzen("sys.mode", radio); umgestellt = true; beruhigen();
+    fsSetzen("sys.mode", jetzt); umgestellt = true; beruhigen();
   };
   uint32_t start = millis();
   for (int versuch = 0; millis() - start < 25000; versuch++) {
@@ -912,8 +879,8 @@ void anwaehlen(uint32_t lauf, int id) {
       if (k.empty()) { merken("Sender fehlt im Untermenü"); continue; }
     }
     uint32_t geholt;
-    { std::lock_guard<std::mutex> s(nasSperre); geholt = abrufe; }
-    auto regtSich = [&] { std::lock_guard<std::mutex> s(nasSperre); return abrufe != geholt; };
+    { std::lock_guard<std::mutex> s(nasSperre); geholt = radio()->abrufe; }
+    auto regtSich = [&] { std::lock_guard<std::mutex> s(nasSperre); return radio()->abrufe != geholt; };
     if (!fsSetzen("nav.action.selectItem", k)) { merken("Anwählen abgelehnt"); k = ""; continue; }
     merken("Angewählt: %s", name.c_str());
     for (int i = 0; i < 100; i++) { if (nasVeraltet(lauf)) return; if (verbunden()) { if (geblieben()) return; break; }
@@ -928,7 +895,7 @@ void anwaehlen(uint32_t lauf, int id) {
 // Solange kein Radio bekannt ist, einmal in der Minute danach suchen
 void radioSuchen() {
   static uint32_t zuletzt = 0;
-  { std::lock_guard<std::mutex> s(nasSperre); if (!radioIp.empty()) return; }
+  { std::lock_guard<std::mutex> s(nasSperre); if (radiosZahl()) return; }
   if (zuletzt && millis() - zuletzt < 60000) return;
   zuletzt = millis();
   std::string ort;
@@ -937,8 +904,33 @@ void radioSuchen() {
   IPAddress ip;
   if (b == std::string::npos || !ip.fromString(ort.substr(a + 2, b - a - 2).c_str())) return;
   bool nochKeins;
-  { std::lock_guard<std::mutex> s(nasSperre); nochKeins = radioIp.empty(); }
-  if (nochKeins) { radioMerken(ip.toString().c_str(), ""); merken("Radio gefunden: %s", radioIp.c_str()); }
+  { std::lock_guard<std::mutex> s(nasSperre); nochKeins = !radiosZahl(); }
+  if (nochKeins) radioAnlegen(ip.toString().c_str());
+}
+
+// Name und Kennung nachsehen, wenn sonst nichts zu tun ist. Hat der Router die Adressen neu verteilt, fällt es hier auf.
+void radioPruefen() {
+  Radio* r = nullptr;
+  for (auto& x : radios) if (x.nr && x.pruefen && (int32_t)(millis() - x.pruefenAb) >= 0) r = &x;
+  if (!r) return;
+  r->pruefen = false; meinRadio = r;
+  std::string name, kennung;
+  try { name = menueText(fsLesen("sys.info.friendlyName")); kennung = menueText(fsLesen("sys.info.radioId")); } catch (FsFehler&) { return; }  // antwortet es wieder, kommt es noch einmal dran
+  Radio *alt = nullptr, *frei = nullptr; bool doppelt;
+  {
+    std::lock_guard<std::mutex> s(nasSperre);
+    if (!r->nr) return;
+    int nr = 0; bool anderes = !kennung.empty() && !r->kennung.empty() && r->kennung != kennung;
+    for (auto& x : radios) { nr = std::max(nr, x.nr); if (!x.nr) frei = &x; else if (&x != r && !kennung.empty() && x.kennung == kennung) alt = &x; }
+    doppelt = alt && !anderes;
+    if (anderes && !alt && frei) { alt = frei; alt->leeren(); alt->nr = nr + 1; }  // das bisherige behält seine Nummer, nur seine Adresse ist gerade unbekannt
+    if (alt) radioTauschen(*r, *alt);
+    if (!kennung.empty()) r->kennung = kennung;
+    if (!name.empty()) r->name = name;
+  }
+  if (alt) merken("Radio %d hat jetzt die Adresse %s", r->nr, r->ip.c_str());
+  if (doppelt) radioEntfernen(*alt);
+  radiosSpeichern();
 }
 
 // Das Radio speichert nur den Sender, der gerade spielt (play.addPreset, am 27.12.2026 bei DAB gemessen). Ein belegter Platz wird dabei
@@ -957,8 +949,8 @@ void platzMerken(const NasAuftrag& a) {
     if (i != std::string::npos) { i += nr.size(); name = alt.substr(i, alt.find('\n', i) - i); }
   } else if (a.art == MENUE) {
     quelle = std::to_string(a.quelle);
-    std::lock_guard<std::mutex> s(nasSperre); name = menueName;
-    laeuft = menueLief == quelle + "." + menueWahl + "\t" + name;
+    std::lock_guard<std::mutex> s(nasSperre); name = radio()->menueName;
+    laeuft = radio()->menueLief == quelle + "." + radio()->menueWahl + "\t" + name;
   } else quelle = fsLesen("sys.mode");
   auto inhalt = [&](const std::string& liste) {
     std::string l = "\n" + liste, nr = "\n" + std::to_string(a.platz) + "\t"; size_t i = l.find(nr);
@@ -983,7 +975,7 @@ void platzMerken(const NasAuftrag& a) {
     gut = fsLesen("play.status") == "2" && fsLesen("sys.mode") == quelle && (name.empty() || passt(start)) ? gut + 1 : 0;
   }
   if (a.art == MENUE) name = lies("play.info.name");
-  std::lock_guard<std::timed_mutex> m(menueSperre);
+  std::lock_guard<std::timed_mutex> m(radio()->menue);
   if (!menueOffen()) throw FsFehler{"Das Radio hat den Sender nicht gespeichert."};
   if (inhalt(listeHolen(true, quelle)) != vorher) throw FsFehler{"Auf diesem Platz liegt am Radio inzwischen etwas anderes. Wähl ihn bitte noch einmal."};
   bool ok = fsSetzen("play.addPreset", std::to_string(a.platz));
@@ -997,7 +989,7 @@ void platzMerken(const NasAuftrag& a) {
   }
   throw FsFehler{"Das Radio hat den Sender nicht gespeichert."};
 }
-void nasStarten(NasArt art, int id = 0, int quelle = 0, int platz = -1);
+void nasStarten(NasArt art, int id = 0, int quelle = 0, int platz = -1, Radio* r = radio());
 bool folgeVorbereiten();
 void nasWeiter() {  // das laufende Lied ist aus der Liste genommen: das nächste spielen, nach dem letzten anhalten
   bool ende;
@@ -1006,7 +998,15 @@ void nasWeiter() {  // das laufende Lied ist aus der Liste genommen: das nächst
     nasWaehlen(nasFolgt(nasNr)); ende = nasNr >= nasAnzahl();
     if (ende) nasNr = nasStelle(0);
   }
-  nasStarten(ende ? ANHALTEN : ANWAEHLEN);
+  nasStarten(ende ? ANHALTEN : ANWAEHLEN, 0, 0, -1, nasRadio);
+}
+// Der älteste wartende Auftrag. Je Radio wartet nur der neueste
+Radio* nasAuftragHolen(NasAuftrag& a) {
+  Radio* r = nullptr;
+  std::lock_guard<std::mutex> s(nasSperre);
+  for (auto& x : radios) if (x.wartet && (!r || (int32_t)(x.wartet - r->wartet) < 0)) r = &x;
+  if (r) { a = r->auftrag; r->wartet = 0; r->waehltMusik = a.art == ANWAEHLEN; }
+  return r;
 }
 void nasSteuerung(void*) {
   nasGeduldig = xTaskGetCurrentTaskHandle();
@@ -1014,10 +1014,13 @@ void nasSteuerung(void*) {
   for (;;) {
     NasAuftrag a; NasWechsel w;
     radioSuchen();
-    if (xQueueReceive(nasAuftraege, &a, pdMS_TO_TICKS(100))) {
+    Radio* r = nasAuftragHolen(a);
+    if (!r && ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(100))) r = nasAuftragHolen(a);
+    if (r) {
+      meinRadio = r;
       nasGeduldBis = millis() + 25000;
       try {
-        if (a.art == ANHALTEN) { try { folgeLesen(); } catch (FsFehler&) {} fsSetzen("play.control", "0"); folgeLaeuft = false; continue; }  // 1 schaltet um und würde ein angehaltenes Radio wieder starten
+        if (a.art == ANHALTEN) { try { folgeLesen(); } catch (FsFehler&) {} fsSetzen("play.control", "0"); if (r == folgeRadio) folgeLaeuft = false; continue; }  // 1 schaltet um und würde ein angehaltenes Radio wieder starten
         if (a.art == FOLGE) {
           bool neu, ab; { std::lock_guard<std::mutex> s(nasSperre); neu = folgeNeu; folgeNeu = false; if (neu) folgeVorn(); ab = folgeAb = folgeAb || folgeMs; }
           // Pause und Springen kann das Radio hier nicht (27.12.2026 gemessen). Angehalten (6) startet es die Folge auf Zuruf neu, das geht schneller als über das Menü.
@@ -1028,10 +1031,10 @@ void nasSteuerung(void*) {
             nasSagen("Diese Folge lässt sich nicht mittendrin starten, sie beginnt von vorn.");
           }
           if (da && fsLesen("play.status") == "6") {
-            uint32_t vorher; { std::lock_guard<std::mutex> s(nasSperre); vorher = abrufe; }
+            uint32_t vorher; { std::lock_guard<std::mutex> s(nasSperre); vorher = radio()->abrufe; }
             fsSetzen("play.control", "1");
             da = false;
-            for (int i = 0; i < 30 && !da; i++) { delay(100); std::lock_guard<std::mutex> s(nasSperre); da = abrufe != vorher; }
+            for (int i = 0; i < 30 && !da; i++) { delay(100); std::lock_guard<std::mutex> s(nasSperre); da = radio()->abrufe != vorher; }
             if (da) continue;
           }
           anwaehlen(a.lauf, a.id); continue;
@@ -1039,7 +1042,7 @@ void nasSteuerung(void*) {
         if (a.art == AUS || a.art == AN) { fsSetzen("sys.power", a.art == AN ? "1" : "0"); continue; }
         if (a.art == QUELLE) {
           if (fsLesen("sys.power") != "1") { fsSetzen("sys.power", "1"); delay(1500); }
-          umgeschaltet = millis();
+          radio()->umgeschaltet = millis();
           if (!fsSetzen("sys.mode", std::to_string(a.id))) nasSagen("Das Radio nimmt diese Quelle gerade nicht an.");
           continue;
         }
@@ -1052,7 +1055,9 @@ void nasSteuerung(void*) {
         geprueft = -1;
         anwaehlen(a.lauf, 0);
       } catch (FsFehler& f) { if (!nasVeraltet(a.lauf)) nasSagen(f.text); }
+      std::lock_guard<std::mutex> s(nasSperre); r->waehltMusik = false;
     } else if (xQueueReceive(nasWechsel, &w, 0)) {
+      meinRadio = w.radio;
       while ((int32_t)(w.zeit - millis()) > 0 && !nasVeraltet(w.lauf)) delay(20);  // erst zu Ende hören
       nasGeduldBis = millis() + 10000;
       if (!nasVeraltet(w.lauf)) try {
@@ -1064,16 +1069,18 @@ void nasSteuerung(void*) {
         else {
           bool fehlt;
           { std::lock_guard<std::mutex> s(nasSperre); nasWaehlen(w.nr); fehlt = nasFehlt(w.nr); if (!fehlt) nasJetzt = nasNaechstes; }
+          { std::lock_guard<std::mutex> s(nasSperre); w.radio->waehltMusik = !fehlt; }
           if (fehlt) nasWeiter(); else anwaehlen(w.lauf, 0);  // eben noch aus der Liste genommen
         }
       } catch (FsFehler& f) { nasSagen(f.text); }
+      { std::lock_guard<std::mutex> s(nasSperre); w.radio->waehltMusik = false; }
       nasWechselOffen = false;
     } else if (nasVorbereiten >= 0 && nasVorbereiten != geprueft) {
       geprueft = nasVorbereiten; nasCoverPruefen(geprueft, nasNaechstes);
     } else {  // in Ruhe das Cover bereithalten, falls der Sender direkt am Radio gewählt wird
       int nr = -1;
       { std::lock_guard<std::mutex> s(nasSperre); if (!nasLaeuft && nasAnzahl() && nasJetzt.nr != nasNr) nr = nasNr; }
-      if (nr >= 0) nasCoverPruefen(nr, nasJetzt);
+      if (nr >= 0) nasCoverPruefen(nr, nasJetzt); else if (!nasWechselOffen) radioPruefen();
     }
   }
 }
@@ -1157,7 +1164,7 @@ struct Mp3 {
 };
 
 // ---------- Sender: eine Verbindung zur Zeit, die neueste gilt
-struct Gast { int c; bool meta, folge; };
+struct Gast { int c; bool meta, folge; Radio* radio; };  // radio = nullptr: etwas anderes hört zu, etwa ein Musikprogramm
 QueueHandle_t nasGaeste;  // Verbindungen, die auf nasSender warten
 struct Hoerer {
   int c; bool meta = false; int bisMeta = NAS_METAABSTAND;
@@ -1233,14 +1240,14 @@ bool liedSenden(Hoerer& h, Mp3& m, Ort& ziel, Ort o, uint32_t& von, uint32_t lau
       bool sprung = false;
       {
         std::lock_guard<std::mutex> s(nasSperre);
-        if (lauf == nasLauf && (nr < 0 || nasNr == nr)) { if (nasSprung) { von = ziel.ab; sprung = true; } else ziel = o; }
+        if (lauf == radio()->lauf && (nr < 0 || nasNr == nr)) { if (nasSprung) { von = ziel.ab; sprung = true; } else ziel = o; }
         nasSprung = false;
       }
       if (sprung && !m.oeffnen(von)) break;
     }
     if (millis() - wach > 5000) {
       wachHalten(); wach = millis();
-      std::lock_guard<std::mutex> s(nasSperre); if (nasStopp && lauf == nasLauf) return false;
+      std::lock_guard<std::mutex> s(nasSperre); if (nasStopp && lauf == radio()->lauf) return false;
     }
   }
   return true;
@@ -1307,7 +1314,7 @@ bool folgeVorbereiten() {
 }
 void folgeBedienen(Hoerer& h) {
   Ort o; uint32_t lauf, von, rahmen = 0; std::unique_ptr<Mp3> m(new Mp3);
-  { std::lock_guard<std::mutex> s(nasSperre); o = folgeOrt; lauf = nasLauf; nasStopp = nasSprung = false; }
+  { std::lock_guard<std::mutex> s(nasSperre); o = folgeOrt; lauf = radio()->lauf; nasStopp = nasSprung = false; }
   { std::lock_guard<std::mutex> s(sperre); h.titel = folgeFeld(F_TITEL); }
   m->holen = folgeHolen; von = o.ab;
   if (!h.kopf() || !m->oeffnen(von)) return;
@@ -1315,22 +1322,22 @@ void folgeBedienen(Hoerer& h) {
   if (!liedSenden(h, *m, folgeOrt, o, von, lauf, -1, rahmen)) return;
   m.reset();
   while (h.vorrat() > 0) if (!h.warten(50)) return;
-  { std::lock_guard<std::mutex> s(nasSperre); if (lauf != nasLauf) return; folgeVorn(); }
+  { std::lock_guard<std::mutex> s(nasSperre); if (lauf != radio()->lauf) return; folgeVorn(); }
   nasStarten(ANHALTEN);  // zu Ende
 }
 
 bool nasBedienen(Hoerer& h) {  // false = nichts zu spielen
   static int fehler = 0;  // Lieder hintereinander, die nicht gingen
-  int nr, anzahl; uint32_t lauf; bool amRadio = gegenstelle(h.c) == radioIp;
+  int nr, anzahl; uint32_t lauf; const bool amRadio = nasHoert;
   {
     std::lock_guard<std::mutex> s(nasSperre);
-    nr = nasNr; anzahl = nasAnzahl(); lauf = nasLauf; nasStopp = false; nasLaeuft = true;
-    nasRadioHoert = amRadio; if (amRadio) nasVerbindungen++;
+    nr = nasNr; anzahl = nasAnzahl(); lauf = radio()->lauf; nasStopp = false; nasLaeuft = true;
+    if (amRadio) radio()->verbindungen++;
   }
   bool kopf = false;
   auto neuAnwaehlen = [&] {  // zu Ende hören, dann das nächste Lied mit seinem Cover anwählen
     while (h.vorrat() > 0) if (!h.warten(50)) return true;
-    { std::lock_guard<std::mutex> s(nasSperre); if (lauf != nasLauf) return true; nasWaehlen(nr); }
+    { std::lock_guard<std::mutex> s(nasSperre); if (lauf != radio()->lauf) return true; nasWaehlen(nr); }
     nasStarten(ANWAEHLEN);
     for (int i = 0; i < 400; i++) if (!h.warten(50)) return true;
     return true;
@@ -1342,14 +1349,14 @@ bool nasBedienen(Hoerer& h) {  // false = nichts zu spielen
       std::unique_ptr<StromLeser> a(new StromLeser);
       a->s = stromMitCover(nr, ab, nr + 1, [&] {
         if (!h.warten(50)) return false;
-        std::lock_guard<std::mutex> s(nasSperre); return lauf == nasLauf && !nasStopp;
+        std::lock_guard<std::mutex> s(nasSperre); return lauf == radio()->lauf && !nasStopp;
       });
       a->laenge = a->ganz = g.laenge;
       if (a->s) return a.release();
       m->aufgeben = true; return nullptr;
     };
     Ort o; uint32_t von;  // von = ab hier wird gespielt
-    { std::lock_guard<std::mutex> s(nasSperre); anzahl = nasAnzahl(); if (lauf == nasLauf && nasNr == nr) { o = nasOrt; nasSprung = false; } von = o.ab; }
+    { std::lock_guard<std::mutex> s(nasSperre); anzahl = nasAnzahl(); if (lauf == radio()->lauf && nasNr == nr) { o = nasOrt; nasSprung = false; } von = o.ab; }
     bool da = nasLied(nr, l), offen = da && m->oeffnen(von);
     if (offen) { o.ganz = m->a->ganz; if (!von) o.ton = m->stelle(); }
     if (m->aufgeben && !offen) { if (!nasVeraltet(lauf) && !uxQueueMessagesWaiting(nasGaeste)) nasSagen(GERAET_WEG); return kopf; }  // nicht, wenn das Radio nur neu verbunden hat
@@ -1378,7 +1385,7 @@ bool nasBedienen(Hoerer& h) {  // false = nichts zu spielen
       std::lock_guard<std::mutex> s(nasSperre);
       int f = nasFolgt(nr, gut); bool wieder = f <= nr;
       if (wieder && fehler >= 5) { fehler = 0; schluss = true; }  // sonst liefe eine Liste ohne ein einziges MP3 ewig im Kreis
-      else if (f == nr) { if (lauf == nasLauf) nasWaehlen(nr); continue; }  // dasselbe Lied geht ohne Pause weiter, von vorn muss das Radio neu anwählen
+      else if (f == nr) { if (lauf == radio()->lauf) nasWaehlen(nr); continue; }  // dasselbe Lied geht ohne Pause weiter, von vorn muss das Radio neu anwählen
       int n = nasDanach(nr); anzahl = nasAnzahl();
       sprung = n > nr + 1 || (n < anzahl && nasNaechstes.nr != n); nr = n - 1;  // auch, wenn das nächste gerade erst dazukam
       if (wieder) { sprung = true; nr = f - 1; }
@@ -1388,14 +1395,14 @@ bool nasBedienen(Hoerer& h) {  // false = nichts zu spielen
     if (schluss) { nasStarten(ANHALTEN); return true; }
     if (sprung && nr < anzahl && amRadio) return neuAnwaehlen();
     if (wechsel && amRadio && rahmen) {
-      NasWechsel w = {lauf, nr < anzahl ? nr : -1, millis() + std::max(0, h.vorrat()) + 500};
+      NasWechsel w = {radio(), lauf, nr < anzahl ? nr : -1, millis() + std::max(0, h.vorrat()) + 500};
       nasWechselOffen = true; xQueueOverwrite(nasWechsel, &w);
       while (nasWechselOffen) if (!h.warten(50)) return true;
       if (nasVeraltet(lauf)) return true;
     }
-    if (nr < anzahl) { std::lock_guard<std::mutex> s(nasSperre); if (lauf == nasLauf) nasWaehlen(nr); }
+    if (nr < anzahl) { std::lock_guard<std::mutex> s(nasSperre); if (lauf == radio()->lauf) nasWaehlen(nr); }
   }
-  if (kopf && nr >= anzahl) { std::lock_guard<std::mutex> s(nasSperre); if (lauf == nasLauf) nasWaehlen(nasStelle(0)); }
+  if (kopf && nr >= anzahl) { std::lock_guard<std::mutex> s(nasSperre); if (lauf == radio()->lauf) nasWaehlen(nasStelle(0)); }
   while (kopf && h.vorrat() > 0) if (!h.warten(50)) return true;
   return kopf;
 }
@@ -1405,14 +1412,34 @@ void nasSender(void*) {
     Gast g; Hoerer h;
     xQueueReceive(nasGaeste, &g, portMAX_DELAY);
     h.c = g.c; h.meta = g.meta;
+    meinRadio = g.radio ? g.radio : g.folge ? folgeRadio : nasRadio;
+    { std::lock_guard<std::mutex> s(nasSperre); nasHoert = g.radio; }
     if (g.folge) folgeBedienen(h);
     else if (!nasBedienen(h)) {
       const char* nein = "HTTP/1.0 404 Not Found\r\nConnection: close\r\n\r\n";
       send(h.c, nein, strlen(nein), 0);
     }
     close(h.c);
-    std::lock_guard<std::mutex> s(nasSperre); nasLaeuft = nasRadioHoert = false;
+    std::lock_guard<std::mutex> s(nasSperre); nasLaeuft = false; nasHoert = nullptr;
   }
+}
+// Ab jetzt bekommt dieses Radio die Musik aus dem ESP32, ein anderes wird angehalten. Aufrufer hält nasSperre
+void auftragGeben(Radio* r, NasArt art, int id = 0, int quelle = 0, int platz = -1) {
+  static uint32_t zahl = 0;
+  r->auftrag = {art, ++r->lauf, id, quelle, platz}; if (!++zahl) zahl++; r->wartet = zahl;
+  xTaskNotifyGive(nasSteuert);
+}
+void stromNehmen(Radio* r) {
+  Radio* alt = stromRadio; stromRadio = r; r->verloren = 0;
+  if (!alt || alt == r || !alt->nr) return;
+  if (nasHoert == alt || alt->waehltMusik || (alt->wartet && alt->auftrag.art == ANWAEHLEN)) { alt->verloren = millis() | 1; auftragGeben(alt, ANHALTEN); }
+}
+// Darf diese Gegenstelle die Musik holen? Ein Radio, dem ein anderes sie eben abgenommen hat, versucht es manchmal von selbst noch einmal
+bool stromErlaubt(Radio* r, bool folge) {  // Aufrufer hält nasSperre
+  if (!r || r == stromRadio) return true;
+  if (stromRadio && (nasHoert || (r->verloren && millis() - r->verloren < 10000))) return false;
+  stromNehmen(r); (folge ? folgeRadio : nasRadio) = r;
+  return true;
 }
 // Nimmt alle Verbindungen an: Das Radio geht weiter an nasSender, der Browser mit Musik wird zum Strom
 void nasTuer(void*) {
@@ -1430,8 +1457,10 @@ void nasTuer(void*) {
     std::string f; char t[256]; int n;
     while (f.size() < 2000 && f.find("\r\n\r\n") == std::string::npos && (n = recv(c, t, sizeof(t), 0)) > 0) f.append(t, n);
     bool pod = !f.compare(0, 17, "GET /podcast.mp3 ");
-    if (pod || !f.compare(0, 13, "GET /nas.mp3 ")) {
-      Gast g = {c, strcasestr(f.c_str(), "\r\nicy-metadata: 1") || strcasestr(f.c_str(), "\r\nicy-metadata:1"), pod}, alt;
+    Radio* wer; bool darf;
+    { std::string ip = gegenstelle(c); std::lock_guard<std::mutex> s(nasSperre); wer = radioMitIp(ip); darf = (pod || !f.compare(0, 13, "GET /nas.mp3 ")) && stromErlaubt(wer, pod); }
+    if (darf) {
+      Gast g = {c, strcasestr(f.c_str(), "\r\nicy-metadata: 1") || strcasestr(f.c_str(), "\r\nicy-metadata:1"), pod, wer}, alt;
       if (xQueueReceive(nasGaeste, &alt, 0)) close(alt.c);  // die neueste gilt
       xQueueSend(nasGaeste, &g, 0);
     } else if (!stromAnnehmen(c, f)) {
@@ -1449,9 +1478,9 @@ std::string nasZustand() {
   {
     std::lock_guard<std::mutex> s(nasSperre);
     nr = nasNr; anzahl = nasNummer(nasAnzahl());
-    char t[60]; snprintf(t, sizeof(t), "%d\t%d\t%d\t%08lx\t", nasLaeuft, nasNummer(nr), anzahl, (unsigned long)nasJetzt.nummer);
-    r = t; da = !radioIp.empty();
-    r += (da ? "1\t" : "0\t") + nasMeldung + "\t";
+    char t[60]; snprintf(t, sizeof(t), "%d\t%d\t%d\t%08lx\t", nasLaeuft && radio() == nasRadio, nasNummer(nr), anzahl, (unsigned long)nasJetzt.nummer);
+    r = t; da = !radio()->ip.empty();
+    r += (da ? "1\t" : "0\t") + radio()->meldung + "\t";
   }
   Stueck g; da = nasLied(nr, l);
   Ort o; { std::lock_guard<std::mutex> s(nasSperre); o = nasOrt; }
@@ -1459,7 +1488,7 @@ std::string nasZustand() {
 }
 // Bei UKW legt das Radio in den Favoriten nur die Frequenz ab, etwa „ 88.80MHz“. Den Namen dazu (RDS) merkt sich der ESP32: je Zeile
 // Frequenz in kHz und Name. Anderswo sendet dort jemand anderes, deshalb zählt immer nur, was zuletzt zu hören war.
-const char* const UKW_NAMEN = "/ukwnamen.txt";
+std::string ukwNamen() { return radioDatei("ukwnamen"); }
 uint32_t khzAus(const std::string& t) {  // 0 = keine Frequenz
   char* rest; double mhz = strtod(t.c_str(), &rest);
   while (*rest == ' ') rest++;
@@ -1467,7 +1496,7 @@ uint32_t khzAus(const std::string& t) {  // 0 = keine Frequenz
 }
 // Mit jeder Abfrage der Webseiten, khz = 0: Gerade läuft kein UKW
 void ukwNameMerken(const std::string& quelle, uint32_t khz, std::string name) {
-  static uint32_t jetzt = 0, seit = 0; static bool fertig = false;
+  auto& jetzt = radio()->ukwJetzt; auto& seit = radio()->ukwSeit; auto& fertig = radio()->ukwFertig;
   if (khz != jetzt) { jetzt = khz; seit = millis(); fertig = false; return; }
   if (!khz || fertig) return;
   for (char& c : name) if ((uint8_t)c < 32) c = ' ';
@@ -1475,7 +1504,7 @@ void ukwNameMerken(const std::string& quelle, uint32_t khz, std::string name) {
   if (khzAus(name)) name = "";
   // Der Name kommt rund 2 s nach dem Umstellen, vorher könnte es noch der alte sein. Kommt 20 s lang keiner, sendet hier niemand einen.
   if (millis() - seit < (name.empty() ? 20000 : 3000)) return;
-  std::string favoriten = dateiLesen(listeDatei('f', quelle).c_str()), alt = dateiLesen(UKW_NAMEN), neu; bool dabei = false;
+  std::string favoriten = dateiLesen(listeDatei('f', quelle).c_str()), alt = dateiLesen(ukwNamen().c_str()), neu; bool dabei = false;
   for (size_t i = 0, e; i < favoriten.size(); i = e + 1) {
     e = std::min(favoriten.find('\n', i), favoriten.size());
     size_t t = favoriten.find('\t', i); if (t >= e) continue;
@@ -1487,20 +1516,19 @@ void ukwNameMerken(const std::string& quelle, uint32_t khz, std::string name) {
   }
   if (!dabei) return;  // kein Favorit, das kann er aber noch werden
   fertig = true;
-  if (neu != alt) dateiSchreiben(UKW_NAMEN, neu);
+  if (neu != alt) dateiSchreiben(ukwNamen().c_str(), neu);
 }
 // Was läuft am Radio? an, Sender, Titel, die letzte Meldung, Lautstärke und Zahl der Stufen, getrennt durch Tabulator.
 // mehr: dazu Nummer der Quelle, Adresse des Bilds, Seite der eigenen Musik, letzter echter Sender, Zustand (1 = verbindet, 2 = spielt),
 // Stelle und Dauer in Sekunden, bei eigener Musik noch die Nummer des Lieds ab 0 und die Zahl der Lieder, dann 1 = stumm, 0 = nicht, leer = geht hier nicht,
-// bei UKW die Frequenz in kHz, zuletzt Wiederholen: 0 = aus, 1 = die ganze Liste, 2 = ein Lied
-std::atomic<bool> istStumm{false};
+// bei UKW die Frequenz in kHz, Wiederholen: 0 = aus, 1 = die ganze Liste, 2 = ein Lied, zuletzt die Nummer des Radios
 std::string radioZustand(bool mehr) {  // manche Titel sind doppelt verpackt, daher zweimal klartext
-  static std::string stufen;  // so viele Lautstärken kennt das Radio, 0 bis stufen - 1
+  std::string& stufen = radio()->stufen;  // so viele Lautstärken kennt das Radio, 0 bis stufen - 1
   std::string an = "0", name, titel, meldung, laut, quelle, bild, stand, woher, wo = "0\t0", lied = "\t", stumm, khz;
   try {
     an = fsLesen("sys.power");
     if (an == "1") { name = klartext(klartext(fsLesen("play.info.name"))); titel = klartext(klartext(fsLesen("play.info.text"))); laut = fsLesen("sys.audio.volume"); }
-    if (an == "1" && mehr) { quelle = fsLesen("sys.mode"); bild = klartext(fsLesen("play.info.graphicUri")); stand = fsLesen("play.status"); stumm = fsLesen("sys.audio.mute"); istStumm = stumm == "1"; woher = eigeneSeite(quelle); if (woher == "/podcast") folgeLesen(); if (istUkw(quelle)) khz = fsLesen("play.frequency"); }
+    if (an == "1" && mehr) { quelle = fsLesen("sys.mode"); bild = klartext(fsLesen("play.info.graphicUri")); stand = fsLesen("play.status"); stumm = fsLesen("sys.audio.mute"); radio()->tonAus = stumm == "1"; woher = eigeneSeite(quelle); if (woher == "/podcast") folgeLesen(); if (istUkw(quelle)) khz = fsLesen("play.frequency"); }
     if (mehr) ukwNameMerken(quelle, strtoul(khz.c_str(), nullptr, 10), name);
     if (an == "1" && stufen.empty()) stufen = fsLesen("sys.caps.volumeSteps");
   } catch (FsFehler& f) { an = "-"; meldung = f.text; }
@@ -1514,36 +1542,37 @@ std::string radioZustand(bool mehr) {  // manche Titel sind doppelt verpackt, da
     if (nasLaeuft) stand = "2"; else if (stand == "2") stand = "6";
     wo = sekunden(nasOrt); lied = std::to_string(nasNummer(nr)) + "\t" + std::to_string(nasNummer(nasAnzahl()));
   }
-  else if (name.empty() && !quelle.empty() && quelle == std::to_string(irNummer)) {  // angehalten
+  else if (name.empty() && !quelle.empty() && quelle == std::to_string(radio()->irNummer)) {  // angehalten
     int id = echterSender(); bool fremd;
-    { std::lock_guard<std::mutex> s(nasSperre); fremd = fremderSender; if (fremd) name = fremderName; }
+    { std::lock_guard<std::mutex> s(nasSperre); fremd = radio()->fremderSender; if (fremd) name = radio()->fremderName; }
     std::lock_guard<std::mutex> s(sperre);
     for (auto& e : sender) if (!fremd && e.id == id) name = e.name;
   }
   std::lock_guard<std::mutex> s(nasSperre);
-  if (fremderSender && !name.empty() && quelle == std::to_string(irNummer)) fremderName = name;
+  if (radio()->fremderSender && !name.empty() && quelle == std::to_string(radio()->irNummer)) radio()->fremderName = name;
   if (woher == "/podcast") wo = folgeHier ? sekunden(folgeOrt) : std::to_string(folgeMs / 1000) + "\t" + std::to_string(folgeOrt.dauer / 1000);
-  if (!nasMeldung.empty()) meldung = nasMeldung;
+  if (!radio()->meldung.empty()) meldung = radio()->meldung;
   for (auto* t : {&name, &titel, &bild}) for (char& c : *t) if ((uint8_t)c < 32) c = ' ';
   return an + "\t" + name + "\t" + titel + "\t" + meldung + "\t" + laut + "\t" + stufen +
-    (mehr ? "\t" + quelle + "\t" + bild + "\t" + woher + "\t" + std::to_string(fremderSender ? -1 : letzterSender) + "\t" + stand + "\t" + wo + "\t" + lied + "\t" + stumm + "\t" + khz + "\t" + std::to_string(nasWieder) : "");
+    (mehr ? "\t" + quelle + "\t" + bild + "\t" + woher + "\t" + std::to_string(radio()->fremderSender ? -1 : radio()->letzterSender) + "\t" + stand + "\t" + wo + "\t" + lied + "\t" + stumm + "\t" + khz + "\t" + std::to_string(nasWieder) + "\t" + std::to_string(radio()->nr) : "");
 }
 // Für die Startseite: eine Zeile zu Radio und ESP32 (am Ende 1 = Klang oder Schlummertimer lässt sich einstellen), dann je Quelle eine mit Nummer, Kennung, Name und wählbar 0 oder 1
-std::atomic<bool> radioNeu{false};  // Name oder Sprache geändert, dann heißen auch die Quellen anders
 std::string startAngaben() {
-  static std::string wer, geraet = "\t", quellen, kann;  // ändert sich nicht, solange es dasselbe Radio ist
-  std::string ip, empfang;
-  { std::lock_guard<std::mutex> s(nasSperre); ip = radioIp; }
+  Radio& r = *radio(); std::string &geraet = r.geraet, &quellen = r.quellen, &kann = r.kann;
+  std::string ip, empfang, name;
+  { std::lock_guard<std::mutex> s(nasSperre); ip = r.ip; }
   auto sauber = [](std::string t) { for (char& c : t) if ((uint8_t)c < 32) c = ' '; return t; };
   try {
-    if (radioNeu.exchange(false) || wer != ip || quellen.empty()) {
-      wer = ip; quellen = kann = ""; geraet = "\t";
-      geraet = sauber(klartext(fsLesen("sys.info.friendlyName"))) + "\t" + sauber(klartext(fsLesen("sys.info.version")));
+    if (r.neuLesen || quellen.empty()) {
+      r.neuLesen = false; quellen = kann = ""; geraet = "\t";
+      name = sauber(klartext(fsLesen("sys.info.friendlyName"))); geraet = name + "\t" + sauber(klartext(fsLesen("sys.info.version")));
       std::string q;
       fsListe("sys.caps.validModes", [&](const std::string& k, auto f) { q += k + "\t" + sauber(f("id")) + "\t" + sauber(f("label")) + "\t" + f("selectable") + "\n"; return false; });
       kann = fsLesen("sys.sleep").empty() ? "0" : "1";
       fsListe("sys.caps.eqPresets", [&](const std::string&, auto) { kann = "1"; return true; });
       quellen = q;
+      bool neu; { std::lock_guard<std::mutex> s(nasSperre); neu = r.nr && !name.empty() && r.name != name; if (neu) r.name = name; }
+      if (neu) radiosSpeichern();
     }
     empfang = fsLesen("sys.net.wlan.rssi");
   } catch (FsFehler& f) {}  // die Meldung dazu zeigt radioZustand
@@ -1553,9 +1582,8 @@ std::string startAngaben() {
 }
 // UKW: tiefste und höchste Frequenz und Schrittweite in kHz, leer = das nennt dieses Radio nicht
 std::string ukwBereich() {
-  static std::string wer, b;
-  std::string ip; { std::lock_guard<std::mutex> s(nasSperre); ip = radioIp; }
-  if (wer != ip || b.size() < 5) { b = fsLesen("sys.caps.fmFreqRange.lower") + "\t" + fsLesen("sys.caps.fmFreqRange.upper") + "\t" + fsLesen("sys.caps.fmFreqRange.stepSize"); wer = ip; }
+  std::string& b = radio()->ukwBereich;
+  if (b.size() < 5) b = fsLesen("sys.caps.fmFreqRange.lower") + "\t" + fsLesen("sys.caps.fmFreqRange.upper") + "\t" + fsLesen("sys.caps.fmFreqRange.stepSize");
   return b;
 }
 // Klang und Schlummertimer: eine Zeile mit der Nummer des Profils und den restlichen Sekunden, dann je Profil Nummer und Name.
@@ -1576,14 +1604,17 @@ std::string einstellungen() {
   fsListe("sys.caps.clockSourceList", [&](const std::string& k, auto f) { r += "q\t" + k + "\t" + menueText(f("source")) + "\n"; return false; });
   return r;
 }
-void nasStarten(NasArt art, int id, int quelle, int platz) {
-  NasAuftrag a = {art, 0, id, quelle, platz};
-  { std::lock_guard<std::mutex> s(nasSperre); a.lauf = ++nasLauf; nasStopp = art == ANHALTEN || art == QUELLE || art == AUS; if (art != ANWAEHLEN) stromWeg(); }
-  xQueueOverwrite(nasAuftraege, &a);
+void nasStarten(NasArt art, int id, int quelle, int platz, Radio* r) {
+  std::lock_guard<std::mutex> s(nasSperre);
+  if (!r->nr) { r->meldung = "Kein Radio gefunden. Spiele am Radio einmal einen Sender aus der Liste."; return; }
+  if (art == ANWAEHLEN) { stromNehmen(r); nasRadio = r; } else if (r == nasRadio) stromWeg();
+  if (art == FOLGE) folgeRadio = r;
+  if (r == stromRadio) nasStopp = art == ANHALTEN || art == QUELLE || art == AUS;
+  auftragGeben(r, art, id, quelle, platz);
 }
 // Der zuletzt gespielte Sender, sonst der erste der Liste, der nicht die eigene Musik ist
 int echterSender() {
-  int id; { std::lock_guard<std::mutex> s(nasSperre); id = letzterSender; }
+  int id; { std::lock_guard<std::mutex> s(nasSperre); id = radio()->letzterSender; }
   std::lock_guard<std::mutex> s(sperre);
   int erster = 0;
   for (auto& e : sender) if (!istEigen(e.url)) { if (e.id == id) return id; if (!erster) erster = e.id; }
@@ -1594,18 +1625,29 @@ bool nasBefehl(const std::string& t, int platz = -1) {
   // merke <Platz 0 bis 9> und dann eintrag ..., sender ... oder jetzt = auf diesem Platz am Radio speichern
   if (t.size() > 8 && !t.compare(0, 6, "merke ") && isdigit((uint8_t)t[6]) && t[7] == ' ') {
     std::string was = t.substr(8);
-    if (was == "jetzt") { { std::lock_guard<std::mutex> s(nasSperre); nasMeldung = ""; } nasStarten(MERKEN, 0, 0, t[6] - '0'); return true; }
+    if (was == "jetzt") { { std::lock_guard<std::mutex> s(nasSperre); radio()->meldung = ""; } nasStarten(MERKEN, 0, 0, t[6] - '0'); return true; }
     return (!was.compare(0, 8, "eintrag ") || !was.compare(0, 6, "menue ") || !was.compare(0, 7, "sender ")) && nasBefehl(was, t[6] - '0');
   }
   if (!t.compare(0, 8, "sprache ")) return spracheSetzen(t.substr(8));
-  if (!t.compare(0, 4, "pin ") && t.size() >= 8 && t.size() <= 12 && t.find_first_not_of("0123456789", 4) == std::string::npos) { radioMerken("", t.substr(4)); return true; }
+  if (!t.compare(0, 4, "pin ") && t.size() >= 8 && t.size() <= 12 && t.find_first_not_of("0123456789", 4) == std::string::npos) {
+    { std::lock_guard<std::mutex> s(nasSperre); radio()->pin = t.substr(4); radio()->pruefen = true; }
+    radiosSpeichern(); return true;
+  }
+  // radio <Nummer> = dieses steuert die Webseite ab jetzt, radio weg <Nummer> = vergessen
+  if (!t.compare(0, 6, "radio ")) {
+    bool weg = !t.compare(6, 4, "weg "); Radio* r;
+    { std::lock_guard<std::mutex> s(nasSperre); r = radioNummer(atoi(t.c_str() + (weg ? 10 : 6))); if (r && !weg) gewaehlt = r; }
+    if (r && weg) return radioEntfernen(*r);
+    if (r) radiosSpeichern();
+    return r;
+  }
   if (t == "stopp" || t == "aus" || t == "an") { nasStarten(t == "stopp" ? ANHALTEN : t == "an" ? AN : AUS); return true; }
   if (t.size() == 7 && !t.compare(0, 6, "taste ") && t[6] >= '1' && t[6] <= '4') {  // CD und USB liest das Radio selbst: 1 = weiter, 2 = Pause, 3 = vor, 4 = zurück
     try { return fsSetzen("play.control", t.substr(6)); } catch (FsFehler& f) { return false; }
   }
   if (t == "leeren") {  // die Seite „Dieses Gerät“ hat ihre Auswahl verworfen
     std::lock_guard<std::mutex> s(nasSperre);
-    stromWeg(); nasStellen.clear(); nasWaehlen(0); nasLauf++; nasJetzt = nasNaechstes = {}; nasVorbereiten = -1; nasMeldung = "";
+    stromWeg(); nasStellen.clear(); nasWaehlen(0); nasRadio->lauf++; nasJetzt = nasNaechstes = {}; nasVorbereiten = -1; radio()->meldung = "";
     return true;
   }
   if (!t.compare(0, 5, "ohne ")) {  // ein Lied weniger
@@ -1629,11 +1671,11 @@ bool nasBefehl(const std::string& t, int platz = -1) {
   }
   if (t == "stumm 0" || t == "stumm 1") {
     try { if (!fsSetzen("sys.audio.mute", t.substr(6))) return false; } catch (FsFehler& f) { return false; }
-    istStumm = t[6] == '1'; return true;
+    radio()->tonAus = t[6] == '1'; return true;
   }
   if (!t.compare(0, 5, "laut ")) {  // wer die Lautstärke ändert, will auch etwas hören
     int n = atoi(t.c_str() + 5);
-    try { return n >= 0 && n < 256 && fsSetzen("sys.audio.volume", std::to_string(n)) && (!istStumm || nasBefehl("stumm 0")); } catch (FsFehler& f) { return false; }
+    try { return n >= 0 && n < 256 && fsSetzen("sys.audio.volume", std::to_string(n)) && (!radio()->tonAus || nasBefehl("stumm 0")); } catch (FsFehler& f) { return false; }
   }
   if (!t.compare(0, 4, "ukw ")) {  // Frequenz in kHz. Den Suchlauf startet „taste 3“ (aufwärts) oder „taste 4“
     try {
@@ -1650,7 +1692,7 @@ bool nasBefehl(const std::string& t, int platz = -1) {
       if (was == "name" ? wert.size() > 128 || wert.find_first_not_of(' ') == std::string::npos || std::any_of(wert.begin(), wert.end(), [](char c) { return (uint8_t)c < 32; })
                         : wert.empty() || wert.size() > 6 || wert.find_first_not_of("0123456789", wert[0] == '-') != std::string::npos || wert == "-") return false;
       try { if (!fsSetzen(k[1], wert)) return false; } catch (FsFehler& f) { return false; }
-      radioNeu = true; return true;
+      radio()->neuLesen = true; return true;
     }
     return false;
   }
@@ -1667,7 +1709,7 @@ bool nasBefehl(const std::string& t, int platz = -1) {
       if (fsLesen("sys.power") == "1" && fsLesen("sys.mode") == t.substr(7) && eigeneSeite(t.substr(7)).empty()) return true;  // läuft schon
       if (fsInternetradio() == t.substr(7)) id = echterSender();
     } catch (FsFehler& f) { return false; }
-    { std::lock_guard<std::mutex> s(nasSperre); nasMeldung = ""; }
+    { std::lock_guard<std::mutex> s(nasSperre); radio()->meldung = ""; }
     if (id) { nasStarten(RADIOSENDER, id); return true; }
     nasStarten(QUELLE, atoi(t.c_str() + 7)); return true;
   }
@@ -1676,26 +1718,26 @@ bool nasBefehl(const std::string& t, int platz = -1) {
   if ((!t.compare(0, 6, "platz ") || !t.compare(0, 8, "eintrag ")) && z2 != std::string::npos && z2 > z1 + 1 && z2 + 1 < t.size() &&
       t.find_first_not_of("0123456789 ", z1) == std::string::npos && t.find(' ', z2 + 1) == std::string::npos) {
     int q = atoi(t.c_str() + z1), n = atoi(t.c_str() + z2);
-    { std::lock_guard<std::mutex> s(nasSperre); nasMeldung = ""; }
+    { std::lock_guard<std::mutex> s(nasSperre); radio()->meldung = ""; }
     nasStarten(t[0] == 'p' ? PLATZ : EINTRAG, n, q, platz); return true;
   }
   // menue <Quelle> <Weg> <Name> = Sender oder Folge aus dem Menü des Radios
   if (!t.compare(0, 6, "menue ") && z2 != std::string::npos) {
     size_t z3 = t.find(' ', z2 + 1);
     if (z3 == std::string::npos || z3 == z2 + 1 || z3 + 1 >= t.size() || t.find_first_not_of("0123456789.", z2 + 1) != z3) return false;
-    { std::lock_guard<std::mutex> s(nasSperre); nasMeldung = ""; menueWahl = t.substr(z2 + 1, z3 - z2 - 1); menueName = t.substr(z3 + 1); }
+    { std::lock_guard<std::mutex> s(nasSperre); radio()->meldung = ""; radio()->menueWahl = t.substr(z2 + 1, z3 - z2 - 1); radio()->menueName = t.substr(z3 + 1); }
     nasStarten(MENUE, 0, atoi(t.c_str() + 6), platz); return true;
   }
-  if (t == "nochmal") { { std::lock_guard<std::mutex> s(nasSperre); nasMeldung = ""; } nasStarten(NOCHMAL); return true; }  // angehaltenen Sender aus dem Menü
+  if (t == "nochmal") { { std::lock_guard<std::mutex> s(nasSperre); radio()->meldung = ""; } nasStarten(NOCHMAL); return true; }  // angehaltenen Sender aus dem Menü
   if (t == "folge") {
     int id = 0;
     { std::lock_guard<std::mutex> s(sperre); if (!folge.empty()) for (auto& e : sender) if (istPodcast(e.url)) id = e.id; }
     if (!id) return false;
-    { std::lock_guard<std::mutex> s(nasSperre); nasMeldung = ""; }
+    { std::lock_guard<std::mutex> s(nasSperre); radio()->meldung = ""; }
     nasStarten(FOLGE, id); return true;
   }
   if (!t.compare(0, 7, "sender ")) {
-    { std::lock_guard<std::mutex> s(nasSperre); nasMeldung = ""; }
+    { std::lock_guard<std::mutex> s(nasSperre); radio()->meldung = ""; }
     nasStarten(RADIOSENDER, atoi(t.c_str() + 7), 0, platz); return true;
   }
   if (!t.compare(0, 4, "vor ")) {  // dasselbe in der Podcast-Folge
@@ -1703,7 +1745,7 @@ bool nasBefehl(const std::string& t, int platz = -1) {
     {
       std::lock_guard<std::mutex> s(nasSperre);
       if (!folgeOrt.dauer) return false;
-      nasMeldung = "";
+      radio()->meldung = "";
       if (folgeHier) { folgeOrt.ab = folgeOrt.ton + (uint64_t)(folgeOrt.ganz - folgeOrt.ton) * n / 1000; nasSprung = true; return true; }
       folgeMs = (uint64_t)folgeOrt.dauer * n / 1000; folgeAb = true;
       if (!folgeLaeuft) return true;
@@ -1721,17 +1763,17 @@ bool nasBefehl(const std::string& t, int platz = -1) {
     int n = nasNummer(nasAnzahl()), jetzt = nasNummer(nasNr), nr = t == "fort" ? jetzt : t == "weiter" ? (nasWieder == 1 && jetzt + 1 >= n ? 0 : jetzt + 1) : t == "zurueck" ? std::max(0, jetzt - 1) : !t.compare(0, 7, "spiele ") ? atoi(t.c_str() + 7) : -1;
     if (nr < 0 || nr >= n) return false;
     if (t != "fort") nasWaehlen(nasStelle(nr));
-    nasLauf++; nasMeldung = "";  // was noch läuft, darf die Stelle nicht mehr verändern
+    nasRadio->lauf++; radio()->meldung = "";  // was noch läuft, darf die Stelle nicht mehr verändern
   }
   nasSenderAnlegen();  // falls ihn jemand aus der Senderliste gelöscht hat
   nasStarten(ANWAEHLEN);
   return true;
 }
 void nasStart() {
-  nasAuftraege = xQueueCreate(1, sizeof(NasAuftrag)); nasWechsel = xQueueCreate(1, sizeof(NasWechsel));
+  nasWechsel = xQueueCreate(1, sizeof(NasWechsel));
   nasGaeste = xQueueCreate(1, sizeof(Gast));
   nasLaden();
+  xTaskCreatePinnedToCore(nasSteuerung, "steuerung", 8192, nullptr, 3, &nasSteuert, KERN_NETZ);
   xTaskCreatePinnedToCore(nasTuer, "tuer", 4096, nullptr, 6, nullptr, KERN_NETZ);
   xTaskCreatePinnedToCore(nasSender, "nas", 10240, nullptr, 5, nullptr, KERN_NETZ);
-  xTaskCreatePinnedToCore(nasSteuerung, "steuerung", 8192, nullptr, 3, nullptr, KERN_NETZ);
 }
